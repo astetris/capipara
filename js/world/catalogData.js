@@ -338,6 +338,8 @@ export const ACHIEVEMENTS = [
   { id: 'rich_5000', name: '人気カフェオーナー', emoji: '🪙', reward: 800, desc: 'カフェ累計売上が5,000 Cを超えた', check: (s) => s.cafe.totalRevenue >= 5000 },
   { id: 'star_3', name: '三ツ星パラダイス', emoji: '🌟', reward: 1200, desc: 'カフェ評価が ★3.0 に到達した', check: (s) => s.cafe.rating >= 3.0 },
   { id: 'photo_1', name: '思い出カメラマン', emoji: '📷', reward: 200, desc: 'フォトモードで記念撮影した', check: (s) => s.stats.photosTaken >= 1 },
+  { id: 'park_visit_1', name: 'ネモフィラの丘へ', emoji: '🩵', reward: 250, desc: 'カピバラとネモフィラ公園へおでかけした', check: (s) => (s.stats.parkVisits || 0) >= 1 },
+  { id: 'snack_master', name: 'おやつキャッチ名人', emoji: '🍉', reward: 500, desc: 'おやつ投げミニゲームで150点以上を出した', check: (s) => (s.stats.snackBestScore || 0) >= 150 },
 ];
 
 export function getCatalogItem(list, id) {

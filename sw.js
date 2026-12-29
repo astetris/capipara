@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capipara-cache-v1.0.0';
+const CACHE_NAME = 'capipara-cache-v1.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -26,7 +26,6 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // version.json や外部Firebase/CDNはネットワーク優先（キャッシュ汚染防止）
   if (
     event.request.method !== 'GET' ||
     url.pathname.endsWith('version.json') ||
@@ -34,7 +33,6 @@ self.addEventListener('fetch', (event) => {
   ) {
     return;
   }
-
   event.respondWith(
     fetch(event.request)
       .then((res) => {

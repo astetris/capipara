@@ -32,11 +32,11 @@
       <img src="./assets/icon.svg" alt="カピバラのパラダイス" class="loading-icon" />
       <div class="brand-kicker">Capybara Paradise</div>
       <h1 class="brand-title">カピバラのパラダイス</h1>
-      <p class="loading-subtitle" id="loading-status">ゆず湯をあたためています...</p>
+      <p class="loading-subtitle" id="loading-status">ゆず湯とネモフィラ畑を準備しています...</p>
       <div class="progress-track">
         <div class="progress-fill" id="loading-bar" style="width: 15%"></div>
       </div>
-      <div class="version-pill" id="loading-version">v1.0.0</div>
+      <div class="version-pill" id="loading-version">v1.1.0</div>
     </div>
   </div>
 
@@ -49,7 +49,7 @@
       <h1 class="brand-title lg">カピバラのパラダイス</h1>
       <p class="title-desc">
         おうちで毎日まったり育てて、<br />
-        自慢のカピバラと癒やしのカフェを経営しよう。
+        カフェ経営＆ネモフィラ公園へおでかけしよう。
       </p>
 
       <div id="auth-status-banner" class="info-pill">
@@ -71,7 +71,6 @@
         </button>
       </div>
 
-      <!-- メールログイン展開フォーム -->
       <div id="email-auth-box" class="email-form hidden">
         <input type="email" id="auth-email" placeholder="メールアドレス" autocomplete="email" />
         <input type="password" id="auth-password" placeholder="パスワード（6文字以上）" autocomplete="current-password" />
@@ -82,7 +81,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="title-version-label">カピバラのパラダイス v1.0.0</span>
+        <span id="title-version-label">カピバラのパラダイス v1.1.0</span>
         <button id="btn-title-admin" class="text-link">管理者入口</button>
       </div>
     </div>
@@ -91,20 +90,34 @@
   <!-- メイン3Dキャンバス -->
   <div id="canvas-wrap">
     <canvas id="game-canvas"></canvas>
-    <!-- 3D空間上の吹き出し・フローティング演出レイヤー -->
     <div id="world-fx-layer"></div>
   </div>
 
-  <!-- 管理者配信お知らせバナー -->
+  <!-- お知らせバナー -->
   <div id="announcement-banner" class="announcement-banner hidden">
     <span class="announcement-badge">お知らせ</span>
     <span id="announcement-text"></span>
     <button id="btn-close-announcement" class="icon-close" aria-label="閉じる">✕</button>
   </div>
 
+  <!-- おやつ投げミニゲーム専用HUD -->
+  <div id="minigame-hud" class="minigame-hud hidden">
+    <div class="mg-top clay-glass">
+      <div class="mg-stat"><small>のこり時間</small><strong id="mg-time">30.0s</strong></div>
+      <div class="mg-stat"><small>スコア</small><strong id="mg-score">0</strong></div>
+      <div class="mg-stat"><small>コンボ</small><strong id="mg-combo">0</strong></div>
+      <button id="btn-mg-quit" class="clay-btn btn-secondary sm">やめる</button>
+    </div>
+    <div class="mg-bottom clay-glass">
+      <div class="mg-hint">画面の地面をタップするか、下のボタンでおやつを投げよう！</div>
+      <button id="btn-mg-throw" class="clay-btn btn-primary">
+        <span id="mg-next-emoji">🥬</span> <span id="mg-next-name">キャベツ玉</span> を投げる！
+      </button>
+    </div>
+  </div>
+
   <!-- ゲームメインHUD -->
   <div id="game-hud" class="hud-layer hidden">
-    <!-- 上部ヘッダー -->
     <header class="hud-top">
       <div class="hud-brand-group">
         <div class="hud-brand-pill">
@@ -140,7 +153,7 @@
       </div>
     </header>
 
-    <!-- 左上：選択中カピバラ ステータスカード -->
+    <!-- 左上：カピバラ ステータスカード -->
     <aside id="capy-status-card" class="status-panel clay-glass">
       <div class="capy-header-row">
         <button id="btn-prev-capy" class="tiny-nav" title="前のカピバラ">◀</button>
@@ -186,7 +199,7 @@
       </div>
     </aside>
 
-    <!-- 右上：カフェ営業ミニモニター（カフェ画面 or 営業中表示） -->
+    <!-- 右上：カフェ営業ミニモニター -->
     <aside id="cafe-live-panel" class="cafe-live-panel clay-glass hidden">
       <div class="live-head">
         <strong id="cafe-name-display">カピパラCafe</strong>
@@ -200,35 +213,24 @@
       <div id="cafe-event-ticker" class="live-ticker">カピバラを出勤させて営業しよう！</div>
     </aside>
 
-    <!-- 右側：カメラ＆クイックツール -->
+    <!-- 右側：カメラ＆サウンドツール -->
     <div class="hud-side-tools">
       <button id="btn-camera-reset" class="tool-pill" title="視点リセット">🎯</button>
       <button id="btn-toggle-photo" class="tool-pill" title="フォトモード">📷</button>
+      <button id="btn-toggle-bgm" class="tool-pill" title="癒やしBGM ON/OFF">🎵</button>
       <button id="btn-toggle-sound" class="tool-pill" title="効果音 ON/OFF">🔊</button>
     </div>
 
-    <!-- 下部：シーン固有アクションバー ＋ メインナビ -->
+    <!-- 下部アクション＆メインドック -->
     <footer class="hud-bottom">
       <!-- マイホーム用アクション -->
       <div id="actions-home" class="action-strip clay-glass">
-        <button class="act-btn" data-action="pet">
-          <span class="act-ico">✋</span><span>なでる</span>
-        </button>
-        <button class="act-btn" data-action="feed">
-          <span class="act-ico">🥬</span><span>エサ</span>
-        </button>
-        <button class="act-btn" data-action="bath">
-          <span class="act-ico">🍊</span><span>ゆず湯</span>
-        </button>
-        <button class="act-btn" data-action="brush">
-          <span class="act-ico">🪮</span><span>ブラッシング</span>
-        </button>
-        <button class="act-btn" data-action="sleep">
-          <span class="act-ico">💤</span><span>お昼寝</span>
-        </button>
-        <button class="act-btn" data-action="decorate">
-          <span class="act-ico">🛋️</span><span>もようがえ</span>
-        </button>
+        <button class="act-btn" data-action="pet"><span class="act-ico">✋</span><span>なでる</span></button>
+        <button class="act-btn" data-action="feed"><span class="act-ico">🥬</span><span>エサ</span></button>
+        <button class="act-btn" data-action="bath"><span class="act-ico">🍊</span><span>ゆず湯</span></button>
+        <button class="act-btn" data-action="brush"><span class="act-ico">🪮</span><span>ブラッシング</span></button>
+        <button class="act-btn accent" data-action="minigame"><span class="act-ico">🍉</span><span>おやつ投げ</span></button>
+        <button class="act-btn" data-action="decorate"><span class="act-ico">🛋️</span><span>もようがえ</span></button>
       </div>
 
       <!-- カフェ用アクション -->
@@ -236,37 +238,30 @@
         <button class="act-btn accent" id="btn-cafe-toggle-open" data-cafe-action="toggleOpen">
           <span class="act-ico">☕</span><span id="label-cafe-toggle">営業開始</span>
         </button>
-        <button class="act-btn" data-cafe-action="serve">
-          <span class="act-ico">🍰</span><span>接客する</span>
-        </button>
-        <button class="act-btn" data-cafe-action="shift">
-          <span class="act-ico">📋</span><span>出勤シフト</span>
-        </button>
-        <button class="act-btn" data-cafe-action="menu">
-          <span class="act-ico">📖</span><span>メニュー開発</span>
-        </button>
-        <button class="act-btn" data-cafe-action="upgrade">
-          <span class="act-ico">✨</span><span>設備＆バイト</span>
-        </button>
-        <button class="act-btn" data-cafe-action="visit">
-          <span class="act-ico">🌐</span><span>みんなのカフェ</span>
-        </button>
+        <button class="act-btn" data-cafe-action="serve"><span class="act-ico">🍰</span><span>接客する</span></button>
+        <button class="act-btn" data-cafe-action="shift"><span class="act-ico">📋</span><span>出勤シフト</span></button>
+        <button class="act-btn" data-cafe-action="menu"><span class="act-ico">📖</span><span>メニュー開発</span></button>
+        <button class="act-btn" data-cafe-action="upgrade"><span class="act-ico">✨</span><span>設備＆バイト</span></button>
+        <button class="act-btn" data-cafe-action="visit"><span class="act-ico">🌐</span><span>みんなのカフェ</span></button>
       </div>
 
-      <!-- 共通メインタブドック -->
+      <!-- ネモフィラ公園用アクション -->
+      <div id="actions-park" class="action-strip clay-glass hidden">
+        <button class="act-btn accent" data-park-action="minigame"><span class="act-ico">🍉</span><span>おやつ投げ</span></button>
+        <button class="act-btn" data-park-action="rally"><span class="act-ico">📣</span><span>みんな集合</span></button>
+        <button class="act-btn" data-park-action="pet"><span class="act-ico">✋</span><span>なでる</span></button>
+        <button class="act-btn" data-park-action="feed"><span class="act-ico">🥬</span><span>ピクニック</span></button>
+        <button class="act-btn" data-park-action="photo"><span class="act-ico">📸</span><span>花畑で撮影</span></button>
+        <button class="act-btn" data-park-action="sleep_home"><span class="act-ico">💤</span><span>お昼寝切替</span></button>
+      </div>
+
+      <!-- 共通メインタブドック（5タブ：おうち / カフェ / 公園 / ショップ / 図鑑） -->
       <nav class="main-dock clay-glass">
-        <button class="dock-btn active" data-scene="home">
-          <span>🏠</span><small>おうち</small>
-        </button>
-        <button class="dock-btn" data-scene="cafe">
-          <span>☕</span><small>カフェ</small>
-        </button>
-        <button class="dock-btn" data-modal="shop">
-          <span>🛒</span><small>ショップ</small>
-        </button>
-        <button class="dock-btn" data-modal="collection">
-          <span>📘</span><small>図鑑・実績</small>
-        </button>
+        <button class="dock-btn active" data-scene="home"><span>🏠</span><small>おうち</small></button>
+        <button class="dock-btn" data-scene="cafe"><span>☕</span><small>カフェ</small></button>
+        <button class="dock-btn" data-scene="park"><span>🩵</span><small>公園</small></button>
+        <button class="dock-btn" data-modal="shop"><span>🛒</span><small>ショップ</small></button>
+        <button class="dock-btn" data-modal="collection"><span>📘</span><small>図鑑・実績</small></button>
       </nav>
     </footer>
   </div>
@@ -300,7 +295,7 @@
     </div>
   </div>
 
-  <!-- 管理者ダッシュボード（フルスクリーンオーバーレイ） -->
+  <!-- 管理者ダッシュボード -->
   <div id="admin-overlay" class="admin-overlay hidden">
     <div class="admin-shell">
       <header class="admin-header">
@@ -317,9 +312,7 @@
     </div>
   </div>
 
-  <!-- トースト通知 -->
   <div id="toast-container" class="toast-container"></div>
-
   <script type="module" src="./js/main.js"></script>
 </body>
 </html>

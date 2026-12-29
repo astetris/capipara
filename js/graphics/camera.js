@@ -42,7 +42,13 @@ export class CameraRig {
   }
 
   setScenePreset(sceneKey, immediate = false) {
-    if (sceneKey === 'cafe') {
+    if (sceneKey === 'park') {
+      this.defaultPreset = {
+        pos: new THREE.Vector3(0.4, 4.6, 8.9),
+        target: new THREE.Vector3(0, 0.75, -0.3),
+      };
+      this.controls.maxDistance = 15.5;
+    } else if (sceneKey === 'cafe') {
       this.defaultPreset = {
         pos: new THREE.Vector3(0.5, 5.4, 9.6),
         target: new THREE.Vector3(0, 0.9, -0.4),

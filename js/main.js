@@ -8,6 +8,7 @@ import { LightingRig } from './graphics/lighting.js';
 import { EffectsManager } from './graphics/effects.js';
 import { HomeWorld } from './world/homeScene.js';
 import { CafeWorld } from './world/cafeScene.js';
+import { ParkWorld } from './world/parkScene.js';
 import {
   brushCapybara,
   petCapybara,
@@ -16,6 +17,7 @@ import {
   toggleSleep,
 } from './gameplay/care.js';
 import { cafeSim } from './gameplay/cafeSim.js';
+import { SnackTossGame } from './gameplay/snackGame.js';
 import {
   getCurrentUser,
   initAuth,
@@ -27,7 +29,7 @@ import {
 } from './firebase/auth.js';
 import { getFirebaseContext } from './firebase/client.js';
 import { syncManager } from './firebase/sync.js';
-import { initModalChrome, showToast } from './ui/modal.js';
+import { initModalChrome, openModal, showToast } from './ui/modal.js';
 import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js';
 import {
   openAccountModal,
@@ -58,18 +60,26 @@ function registerServiceWorker() {
 }
 
 async function bootstrap() {
-  // バージョン表示の統一
   const vText = `v${GAME_META.version}`;
   const lv = document.getElementById('loading-version');
   const tv = document.getElementById('title-version-label');
   if (lv) lv.textContent = vText;
   if (tv) tv.textContent = `${GAME_META.title} ${vText}`;
 
+  // 最初のタップ/クリックでブラウザAudioContextを解放しBGMを自動開始
+  const unlockOnce = () => {
+    sound.unlockAudio();
+    window.removeEventListener('pointerdown', unlockOnce);
+    window.removeEventListener('keydown', unlockOnce);
+  };
+  window.addEventListener('pointerdown', unlockOnce, { passive: true });
+  window.addEventListener('keydown', unlockOnce, { passive: true });
+
   registerServiceWorker();
   initModalChrome();
   initAnnouncementClose();
 
-  setLoading(30, '3Dクレイ箱庭を組み立てています...');
+  setLoading(30, '3Dクレイ箱庭＆ネモフィラ公園を構築中...');
 
   const canvas = document.getElementById('game-canvas');
   const { renderer, scene, resize, setQuality } = createRendererAndScene(canvas);
@@ -79,16 +89,20 @@ async function bootstrap() {
 
   const homeWorld = new HomeWorld(scene, lightingRig, effects);
   const cafeWorld = new CafeWorld(scene, lightingRig, effects);
+  const parkWorld = new ParkWorld(scene, lightingRig, effects);
+  const snackGame = new SnackTossGame(scene, cameraRig, effects);
 
   window.addEventListener('resize', () => resize(cameraRig.camera));
   resize(cameraRig.camera);
 
-  initPhotoMode(canvas);
+  const photoMode = initPhotoMode(canvas);
   const adminDash = initAdminDashboard({
     onClosed: () => renderHUD(),
   });
 
-  // シーン切替ヘルパー
+  // 地面レイキャスト用仮想平面（おやつ投げミニゲームでの狙い撃ち用）
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
   let lastSceneKey = null;
   function applyActiveScene(state, immediate = false) {
     const key = state.activeScene || 'home';
@@ -97,28 +111,34 @@ async function bootstrap() {
 
     homeWorld.setVisible(key === 'home');
     cafeWorld.setVisible(key === 'cafe');
+    parkWorld.setVisible(key === 'park');
 
     if (changed) {
+      if (snackGame.isRunning()) snackGame.stop(true);
       if (key === 'cafe') cafeWorld.registerLamps();
+      else if (key === 'park') parkWorld.registerLamps();
       else homeWorld.registerLamps();
+
       cameraRig.setScenePreset(key, immediate);
+      sound.setBgmScene(key);
+
       const snap = updateClockHUD(state.settings.timeOverride);
       lightingRig.updateByTime(snap.decimalHour, true);
     }
 
     homeWorld.syncState(state);
     cafeWorld.syncState(state, cafeSim.getActiveGuests());
+    parkWorld.syncState(state);
   }
 
-  // ストア購読：状態が変わるたびに3D＆HUDを自動反映
   store.subscribe((state) => {
     setQuality(state.settings.highQuality);
     sound.setEnabled(state.settings.soundEnabled);
+    sound.setBgmEnabled(state.settings.bgmEnabled !== false);
     applyActiveScene(state, false);
     renderHUD(state);
   });
 
-  // カフェイベント演出（自動接客含む）
   cafeSim.onEvent((evt) => {
     const state = store.getState();
     cafeWorld.syncState(state, cafeSim.getActiveGuests());
@@ -132,7 +152,90 @@ async function bootstrap() {
     }
   });
 
-  // 3D空間上のタップ（カピバラなでなで / カフェ客タップ接客）
+  // --- おやつ投げミニゲーム開始・UI連携 ---
+  const hudEl = document.getElementById('game-hud');
+  const mgHudEl = document.getElementById('minigame-hud');
+
+  function startSnackMiniGame() {
+    const state = store.getState();
+    const isPark = state.activeScene === 'park';
+    const getActors = () => {
+      if (isPark) return parkWorld.getAllActors();
+      const list = [];
+      for (const { actor } of homeWorld.actors.values()) list.push(actor);
+      return list;
+    };
+
+    if (getActors().length === 0) {
+      showToast('おうち（または公園）にカピバラがいる状態で遊んでね！');
+      return;
+    }
+
+    const res = snackGame.start({
+      getActors,
+      onUpdateUI: ({ timeLeft, score, combo, nextSnack }) => {
+        const tEl = document.getElementById('mg-time');
+        const sEl = document.getElementById('mg-score');
+        const cEl = document.getElementById('mg-combo');
+        const eEl = document.getElementById('mg-next-emoji');
+        const nEl = document.getElementById('mg-next-name');
+        if (tEl) tEl.textContent = `${timeLeft.toFixed(1)}s`;
+        if (sEl) sEl.textContent = String(score);
+        if (cEl) cEl.textContent = `${combo} 連続`;
+        if (eEl && nextSnack) eEl.textContent = nextSnack.emoji;
+        if (nEl && nextSnack) nEl.textContent = nextSnack.name;
+      },
+      onFinish: ({ aborted, score, catches, rewardCoins, isNewRecord }) => {
+        mgHudEl?.classList.add('hidden');
+        hudEl?.classList.remove('hidden');
+        if (aborted) return;
+
+        openModal(
+          '🍉 おやつ投げキャッチ 結果発表！',
+          `
+          <div class="section-box" style="text-align:center;">
+            ${isNewRecord ? '<div class="mini-tag" style="margin-bottom:6px;display:inline-block;">🎉 NEW RECORD!</div>' : ''}
+            <div style="font-size:32px;font-weight:900;color:var(--brown-dark);">${score} 点</div>
+            <p style="margin:6px 0 0;font-size:13px;color:var(--brown-mid);">
+              キャッチ回数：<b>${catches} 回</b> / 獲得コイン：<b>+${rewardCoins} C 🪙</b><br>
+              カピバラのなつき度＆経験値もアップしました！
+            </p>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button id="btn-mg-retry" class="clay-btn btn-primary">もう一回あそぶ🍉</button>
+            <button id="btn-mg-close-res" class="clay-btn btn-secondary">もどる</button>
+          </div>
+          `,
+          (body) => {
+            body.querySelector('#btn-mg-retry')?.addEventListener('click', () => {
+              document.getElementById('modal-close')?.click();
+              startSnackMiniGame();
+            });
+            body.querySelector('#btn-mg-close-res')?.addEventListener('click', () => {
+              document.getElementById('modal-close')?.click();
+            });
+          }
+        );
+      },
+    });
+
+    if (res.ok) {
+      hudEl?.classList.add('hidden');
+      mgHudEl?.classList.remove('hidden');
+      showToast('地面をタップしておやつを投げよう！空中キャッチで高得点🍉', 3200);
+    } else if (res.message) {
+      showToast(res.message);
+    }
+  }
+
+  document.getElementById('btn-mg-throw')?.addEventListener('click', () => {
+    snackGame.throwSnack(null);
+  });
+  document.getElementById('btn-mg-quit')?.addEventListener('click', () => {
+    snackGame.stop(true);
+  });
+
+  // --- 3Dキャンバス タップ判定（通常時：なで・接客 / ミニゲーム中：狙い投げ） ---
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downX = 0;
@@ -144,30 +247,44 @@ async function bootstrap() {
   });
 
   canvas.addEventListener('pointerup', (e) => {
-    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10) return; // カメラ回転ドラッグは無視
-    const hudVisible = !document.getElementById('game-hud')?.classList.contains('hidden');
-    if (!hudVisible) return;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10) return;
 
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, cameraRig.camera);
 
+    // ミニゲーム中ならタップした3D地面座標へおやつを放物線スロー！
+    if (snackGame.isRunning()) {
+      const targetPt = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(groundPlane, targetPt)) {
+        snackGame.throwSnack(targetPt);
+      }
+      return;
+    }
+
+    const hudVisible = !hudEl?.classList.contains('hidden');
+    if (!hudVisible) return;
+
     const state = store.getState();
-    const activeWorld = state.activeScene === 'cafe' ? cafeWorld : homeWorld;
+    const activeWorld =
+      state.activeScene === 'cafe'
+        ? cafeWorld
+        : state.activeScene === 'park'
+        ? parkWorld
+        : homeWorld;
+
     const hits = raycaster.intersectObjects(activeWorld.getPickableMeshes(), false);
     if (!hits.length) return;
 
     const hitObj = hits[0].object;
 
-    // カフェのお客さんタップで即接客
     if (hitObj.userData.guestUid) {
       const res = cafeSim.serveGuest(hitObj.userData.guestUid, false);
       showToast(res.message);
       return;
     }
 
-    // カピバラタップで選択＆ぷにっとなでなで
     if (hitObj.userData.capyId) {
       const cid = hitObj.userData.capyId;
       if (state.selectedCapyId !== cid) {
@@ -182,7 +299,11 @@ async function bootstrap() {
   function getActorHeadPos(capyId) {
     const state = store.getState();
     const actor =
-      state.activeScene === 'cafe' ? cafeWorld.getActor(capyId) : homeWorld.getActor(capyId);
+      state.activeScene === 'cafe'
+        ? cafeWorld.getActor(capyId)
+        : state.activeScene === 'park'
+        ? parkWorld.getActor(capyId)
+        : homeWorld.getActor(capyId);
     if (actor) return { actor, pos: actor.getHeadWorldPosition() };
     return { actor: null, pos: new THREE.Vector3(0, 1.3, 0) };
   }
@@ -210,8 +331,7 @@ async function bootstrap() {
     notifyPromotion(res.promotedStage, res.capyId);
   }
 
-  // --- HUDボタン配線 ---
-
+  // --- HUD配線 ---
   document.getElementById('btn-prev-capy')?.addEventListener('click', () => cycleSelectedCapy(-1));
   document.getElementById('btn-next-capy')?.addEventListener('click', () => cycleSelectedCapy(1));
 
@@ -265,14 +385,8 @@ async function bootstrap() {
           effects.spawnFloatingText(pos, '✨ ふわふわ！', cameraRig.camera);
           notifyPromotion(res.promotedStage, res.capyId);
         }
-      } else if (act === 'sleep') {
-        const res = toggleSleep();
-        showToast(res.message);
-        if (res.ok) {
-          sound.playPop();
-          const { pos } = getActorHeadPos(res.capyId);
-          effects.spawnBurst('zzz', pos, 4);
-        }
+      } else if (act === 'minigame') {
+        startSnackMiniGame();
       } else if (act === 'decorate') {
         sound.playPop();
         openShopModal('furn');
@@ -308,14 +422,49 @@ async function bootstrap() {
     });
   });
 
-  // メインドック（シーン切替・ショップ・図鑑）
+  // ネモフィラ公園アクション
+  document.querySelectorAll('#actions-park [data-park-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.parkAction;
+      if (act === 'minigame') {
+        startSnackMiniGame();
+      } else if (act === 'rally') {
+        sound.playPop();
+        parkWorld.rallyAllToCenter();
+        showToast('みんながネモフィラの丘から元気に駆け寄ってきた！🩵');
+      } else if (act === 'pet') {
+        performPetAction();
+      } else if (act === 'feed') {
+        openFeedModal((res) => {
+          const { actor, pos } = getActorHeadPos(res.capyId);
+          actor?.triggerSquish(0.22);
+          effects.spawnBurst('sparkle', pos, 6);
+          effects.spawnFloatingText(pos, `${res.food.emoji} ピクニック最高！`, cameraRig.camera);
+          notifyPromotion(res.promotedStage, res.capyId);
+        });
+      } else if (act === 'photo') {
+        photoMode.enter();
+      } else if (act === 'sleep_home') {
+        const res = toggleSleep();
+        showToast(res.message);
+      }
+    });
+  });
+
+  // メインドック切替（おうち / カフェ / ネモフィラ公園）
   document.querySelectorAll('.dock-btn[data-scene]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const nextScene = btn.dataset.scene;
       sound.playPop();
       store.mutate((s) => {
         s.activeScene = nextScene;
-      }, { save: false });
+        if (nextScene === 'park') {
+          s.stats.parkVisits = (s.stats.parkVisits || 0) + 1;
+        }
+      }, { save: nextScene === 'park' });
+      if (nextScene === 'park') {
+        showToast('ネモフィラ公園へおでかけしました！🩵');
+      }
     });
   });
 
@@ -335,19 +484,44 @@ async function bootstrap() {
     });
   });
 
-  // ヘッダー＆サイドツール
+  // サイドツール（視点リセット・BGM切替・SE切替）
   document.getElementById('btn-camera-reset')?.addEventListener('click', () => {
     sound.playPop();
     cameraRig.resetView();
   });
 
+  const bgmBtn = document.getElementById('btn-toggle-bgm');
   const soundBtn = document.getElementById('btn-toggle-sound');
+
+  const syncAudioButtons = () => {
+    const st = store.getState().settings;
+    const bgmOn = st.bgmEnabled !== false;
+    if (bgmBtn) {
+      bgmBtn.textContent = bgmOn ? '🎵' : '🔇';
+      bgmBtn.classList.toggle('off', !bgmOn);
+    }
+    if (soundBtn) {
+      soundBtn.textContent = st.soundEnabled ? '🔊' : '🔈';
+      soundBtn.classList.toggle('off', !st.soundEnabled);
+    }
+  };
+
+  bgmBtn?.addEventListener('click', () => {
+    sound.unlockAudio();
+    const next = store.getState().settings.bgmEnabled === false;
+    store.mutate((s) => {
+      s.settings.bgmEnabled = next;
+    });
+    syncAudioButtons();
+    showToast(next ? '癒やし系BGM ON 🎵' : 'BGM OFF');
+  });
+
   soundBtn?.addEventListener('click', () => {
     const next = !store.getState().settings.soundEnabled;
     store.mutate((s) => {
       s.settings.soundEnabled = next;
     });
-    soundBtn.textContent = next ? '🔊' : '🔇';
+    syncAudioButtons();
     if (next) sound.playPop();
   });
 
@@ -382,10 +556,10 @@ async function bootstrap() {
   // --- タイトル＆ログインフロー ---
   const loadingEl = document.getElementById('loading-screen');
   const titleEl = document.getElementById('title-screen');
-  const hudEl = document.getElementById('game-hud');
 
   function showTitleScreen() {
     hudEl?.classList.add('hidden');
+    mgHudEl?.classList.add('hidden');
     titleEl?.classList.remove('hidden');
     const banner = document.getElementById('auth-status-banner');
     if (banner) banner.textContent = getFirebaseContext().statusText;
@@ -403,15 +577,13 @@ async function bootstrap() {
     const snap = updateClockHUD(state.settings.timeOverride);
     lightingRig.updateByTime(snap.decimalHour, true);
     renderHUD(state);
-
-    if (soundBtn) soundBtn.textContent = state.settings.soundEnabled ? '🔊' : '🔇';
+    syncAudioButtons();
 
     setLoading(100, '準備完了！');
     setTimeout(() => {
       loadingEl?.classList.add('hidden');
       hudEl?.classList.remove('hidden');
 
-      // カピバラが0匹なら、最初のお迎え体験からスタート！
       if (store.getState().capybaras.length === 0) {
         showToast('ようこそ『カピバラのパラダイス』へ！最初のカピバラをお迎えしよう🍊', 3800);
         openShopModal('adopt', {
@@ -426,7 +598,6 @@ async function bootstrap() {
     }, 260);
   }
 
-  // ログインボタンイベント
   document.getElementById('btn-login-google')?.addEventListener('click', async () => {
     const res = await signInWithGoogle();
     if (res.ok) {
@@ -473,11 +644,9 @@ async function bootstrap() {
     }
   });
 
-  // 初期認証＆起動判定
   setLoading(55, 'アカウント状態を確認中...');
   const initialUser = await initAuth();
 
-  // タイトル背景でも3Dマイホームを綺麗に見せておく
   applyActiveScene(store.getState(), true);
   const initSnap = updateClockHUD(null);
   lightingRig.updateByTime(initSnap.decimalHour, true);
@@ -492,7 +661,6 @@ async function bootstrap() {
     }, 250);
   }
 
-  // --- メイン 60fps レンダーループ ＋ 1秒リアルタイムティック ---
   const clock = new THREE.Clock();
   let careAccumulator = 0;
 
@@ -503,10 +671,11 @@ async function bootstrap() {
     cameraRig.update(dt);
     homeWorld.update(dt);
     cafeWorld.update(dt);
+    parkWorld.update(dt, snackGame.isRunning());
     cafeSim.update(dt);
+    snackGame.update(dt);
     effects.update(dt);
 
-    // 1秒ごとにリアタイ育成・時計・ライティングを更新
     careAccumulator += dt;
     if (careAccumulator >= 1.0) {
       const step = careAccumulator;

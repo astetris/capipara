@@ -82,6 +82,9 @@ export function createDefaultState(playerName = 'オーナー') {
       totalBaths: 0,
       totalBrushes: 0,
       photosTaken: 0,
+      parkVisits: 0,
+      snackGamesPlayed: 0,
+      snackBestScore: 0,
     },
     inbox: [
       {
@@ -97,6 +100,7 @@ export function createDefaultState(playerName = 'オーナー') {
     ],
     settings: {
       soundEnabled: true,
+      bgmEnabled: true,
       highQuality: true,
       timeOverride: null, // null=リアタイ / 0-23=デバッグ固定
     },

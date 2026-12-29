@@ -40,20 +40,28 @@ export function updateClockHUD(overrideHour = null) {
 }
 
 export function renderHUD(state = store.getState()) {
-  // 1. シーン表示とドック切替
-  const isCafe = state.activeScene === 'cafe';
+  const sceneKey = state.activeScene || 'home';
+  const isHome = sceneKey === 'home';
+  const isCafe = sceneKey === 'cafe';
+  const isPark = sceneKey === 'park';
+
   const sceneLabel = document.getElementById('hud-scene-label');
   if (sceneLabel) {
-    sceneLabel.textContent = isCafe ? state.cafe.name : 'マイホーム';
+    sceneLabel.textContent = isCafe
+      ? state.cafe.name
+      : isPark
+      ? 'ネモフィラ公園'
+      : 'マイホーム';
   }
 
-  document.getElementById('actions-home')?.classList.toggle('hidden', isCafe);
+  document.getElementById('actions-home')?.classList.toggle('hidden', !isHome);
   document.getElementById('actions-cafe')?.classList.toggle('hidden', !isCafe);
+  document.getElementById('actions-park')?.classList.toggle('hidden', !isPark);
+
   document.querySelectorAll('.dock-btn[data-scene]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.scene === state.activeScene);
+    btn.classList.toggle('active', btn.dataset.scene === sceneKey);
   });
 
-  // 2. 通貨・星評価・通知ドット・管理者ボタン
   const coinsEl = document.getElementById('hud-coins');
   const ratingEl = document.getElementById('hud-rating');
   if (coinsEl) coinsEl.textContent = Math.floor(state.coins).toLocaleString();
@@ -67,7 +75,6 @@ export function renderHUD(state = store.getState()) {
   const adminBtn = document.getElementById('btn-open-admin');
   if (adminBtn) adminBtn.classList.toggle('hidden', !isAdminUser());
 
-  // 3. お知らせバナー
   const ann = (store.getGlobalConfig().announcement || '').trim();
   const annBanner = document.getElementById('announcement-banner');
   const annText = document.getElementById('announcement-text');
@@ -80,7 +87,6 @@ export function renderHUD(state = store.getState()) {
     }
   }
 
-  // 4. 選択中カピバラステータスカード
   const capy = store.getSelectedCapy();
   const nameEl = document.getElementById('capy-name');
   const stageEl = document.getElementById('capy-stage-tag');
@@ -106,9 +112,12 @@ export function renderHUD(state = store.getState()) {
     if (nameEl) nameEl.textContent = capy.name;
     if (stageEl) stageEl.textContent = getStageLabel(capy.stage);
     if (persEl) persEl.textContent = pers.name;
-    if (moodEl) moodEl.textContent = getMoodText(capy);
+    if (moodEl) moodEl.textContent = isPark ? '🩵 おでかけ満喫' : getMoodText(capy);
     if (locEl) {
-      if (capy.assignedToCafe) {
+      if (isPark) {
+        locEl.textContent = '🩵 ネモフィラ公園';
+        locEl.className = 'location-badge home';
+      } else if (capy.assignedToCafe) {
         locEl.textContent = '☕ カフェ出勤中';
         locEl.className = 'location-badge cafe';
       } else {
@@ -122,10 +131,9 @@ export function renderHUD(state = store.getState()) {
     setStatBar('bond', capy.bond);
   }
 
-  // 5. カフェ営業ミニモニター（カフェ画面、または営業中は常時表示）
   const livePanel = document.getElementById('cafe-live-panel');
   if (livePanel) {
-    const showLive = isCafe || state.cafe.isOpen;
+    const showLive = isCafe || (state.cafe.isOpen && !isPark);
     livePanel.classList.toggle('hidden', !showLive);
     if (showLive) {
       const nameDisp = document.getElementById('cafe-name-display');
