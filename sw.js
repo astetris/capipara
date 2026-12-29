@@ -1,9 +1,13 @@
-const CACHE_NAME = 'capipara-cache-v1.1.0';
+const CACHE_NAME = 'capipara-cache-v1.2.0';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './assets/icon.svg',
+  './assets/icon-180.png',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/icon-maskable-512.png',
   './css/main.css',
   './css/admin.css'
 ];

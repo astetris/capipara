@@ -341,3 +341,68 @@ export function tickRealTimeCare(dtSeconds) {
     { save: false } // 毎秒の自然減少だけで頻繁にクラウド書き込みしない
   );
 }
+
+
+let lastParkExploreAt = 0;
+
+export function renameCapybara(capyId, newName) {
+  const clean = (newName || '').trim().slice(0, 12);
+  if (!clean) return { ok: false, message: '名前を入力してください（12文字以内）' };
+
+  const target = store.getState().capybaras.find((c) => c.id === capyId);
+  if (!target) return { ok: false, message: 'カピバラが見つかりません。' };
+
+  store.mutate((s) => {
+    const c = s.capybaras.find((x) => x.id === capyId);
+    if (c) c.name = clean;
+  });
+  return { ok: true, message: `名前を「${clean}」に変更しました！` };
+}
+
+export function explorePark() {
+  const state = store.getState();
+  const target = store.getSelectedCapy();
+  if (!target) return { ok: false, message: 'カピバラをお迎えしてからお宝さがししよう！' };
+
+  const now = Date.now();
+  const cooldownMs = 45000;
+  const remain = Math.ceil((lastParkExploreAt + cooldownMs - now) / 1000);
+  if (remain > 0) {
+    return { ok: false, message: `花畑を休ませ中…あと ${remain} 秒でまた探せます🩵` };
+  }
+  lastParkExploreAt = now;
+
+  const roll = Math.random();
+  let rewardText = '';
+  let coinsFound = 0;
+  let foodFound = null;
+
+  if (roll < 0.45) {
+    coinsFound = 55 + Math.floor(Math.random() * 75);
+    rewardText = `青いネモフィラの根元できらきらコイン +${coinsFound} C を発見！🪙`;
+  } else if (roll < 0.72) {
+    foodFound = 'apple';
+    rewardText = 'ピクニック広場で蜜入りりんご🍎を1個見つけた！';
+  } else if (roll < 0.9) {
+    foodFound = 'yuzu_snack';
+    rewardText = 'ベンチのそばでゆず蜜ゼリー🍊を1個発見！';
+  } else {
+    coinsFound = 140;
+    foodFound = 'watermelon';
+    rewardText = '大当たり！まるごとスイカ🍉と +140 C を見つけた！🎉';
+  }
+
+  store.mutate((s) => {
+    if (coinsFound > 0) s.coins += coinsFound;
+    if (foodFound) s.inventory.foods[foodFound] = (s.inventory.foods[foodFound] || 0) + 1;
+    const c = s.capybaras.find((x) => x.id === target.id);
+    if (c) {
+      c.bond = clamp(c.bond + 5, 0, 100);
+      c.exp += 12;
+      c.expression = 'sparkle';
+      c.expressionUntil = Date.now() + 3600;
+    }
+  });
+
+  return { ok: true, capyId: target.id, message: `${target.name}が${rewardText}` };
+}

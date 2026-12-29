@@ -19,7 +19,10 @@ import {
   buyOrEquipAccessory,
   buyOrPlaceFurniture,
   feedCapybara,
+  renameCapybara,
+  toggleSleep,
 } from '../gameplay/care.js';
+import { getInstallState, triggerPwaInstall } from './pwaInstall.js';
 import { cafeSim, getUpgradeCost } from '../gameplay/cafeSim.js';
 import {
   claimAchievement,
@@ -746,6 +749,16 @@ export function openAccountModal({ onLoggedOut, onResetDone, onQualityChange, on
       </div>
 
       <div class="section-box">
+        <h3>📲 アプリインストール（ホーム画面追加）</h3>
+        <p style="margin:0 0 8px;font-size:12px;color:var(--brown-mid);">
+          ホーム画面にインストールすると、ブラウザの枠なしで全画面アプリとして遊べます。
+        </p>
+        <button id="btn-acc-pwa-install" class="clay-btn btn-primary sm" ${getInstallState().installed ? "disabled" : ""}>
+          ${escHtml(getInstallState().label)}
+        </button>
+      </div>
+
+      <div class="section-box">
         <h3>セーブ管理・引き継ぎ・ログアウト</h3>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
           <button id="btn-force-save" class="clay-btn btn-accent sm">☁️ 今すぐ同期保存</button>
@@ -820,6 +833,10 @@ export function openAccountModal({ onLoggedOut, onResetDone, onQualityChange, on
         onTimeOverrideChange?.(val);
       });
 
+      body.querySelector('#btn-acc-pwa-install')?.addEventListener('click', async () => {
+        await triggerPwaInstall();
+      });
+
       body.querySelector('#btn-force-save')?.addEventListener('click', async () => {
         const ok = await syncManager.forceSaveNow();
         showToast(ok ? (isCloudMode() ? 'Firestoreへ保存しました☁️' : 'セーブを保存しました💾') : '保存できませんでした');
@@ -884,5 +901,115 @@ export function openAccountModal({ onLoggedOut, onResetDone, onQualityChange, on
     });
   };
 
+  render();
+}
+
+
+// ==========================================
+// 7. カピバラ詳細・名前変更・成長ゲージ・クイックお世話モーダル
+// ==========================================
+export function openCapyDetailModal() {
+  const render = () => {
+    const capy = store.getSelectedCapy();
+    if (!capy) {
+      openShopModal('adopt');
+      return;
+    }
+
+    const coat = getCatalogItem(COAT_VARIETIES, capy.coatId);
+    const pers = getCatalogItem(PERSONALITIES, capy.personalityId);
+    const acc = getCatalogItem(ACCESSORIES, capy.accessoryId || 'none');
+
+    const th = GAME_BALANCE.stageThresholds;
+    let nextLabel = '最高ステージ到達！';
+    let expPct = 100;
+    if (capy.stage === 'baby') {
+      nextLabel = `次の成長（ヤング）まで あと ${Math.max(0, th.young - capy.exp)} EXP`;
+      expPct = Math.min(100, Math.round((capy.exp / th.young) * 100));
+    } else if (capy.stage === 'young') {
+      nextLabel = `次の成長（おとな）まで あと ${Math.max(0, th.adult - capy.exp)} EXP`;
+      expPct = Math.min(100, Math.round(((capy.exp - th.young) / (th.adult - th.young)) * 100));
+    } else if (capy.stage === 'adult') {
+      nextLabel = `次の成長（看板マスター）まで あと ${Math.max(0, th.master - capy.exp)} EXP`;
+      expPct = Math.min(100, Math.round(((capy.exp - th.adult) / (th.master - th.adult)) * 100));
+    }
+
+    const html = `
+      <div class="section-box">
+        <div class="row-between" style="margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="width:28px;height:28px;border-radius:50%;background:${coat.bodyHex};border:3px solid ${coat.snoutHex};display:inline-block;"></span>
+            <div>
+              <strong style="font-size:16px;">${escHtml(capy.name)}</strong>
+              <span class="mini-tag">${getStageLabel(capy.stage)}</span>
+            </div>
+          </div>
+          <span class="mini-tag">${escHtml(coat.name)}</span>
+        </div>
+        <p style="margin:0 0 8px;font-size:12px;color:var(--brown-mid);">
+          性格：<b>${escHtml(pers.name)}</b>（${escHtml(pers.desc)}）<br>
+          頭アクセ：${acc.emoji} ${escHtml(acc.name)} / 累計EXP：<b>${Math.floor(capy.exp)}</b>
+        </p>
+        <div class="stat-track" style="height:10px;margin-bottom:4px;">
+          <div class="stat-fill bond" style="width:${expPct}%;"></div>
+        </div>
+        <div style="font-size:11px;color:var(--brown-soft);font-weight:700;">${nextLabel}</div>
+      </div>
+
+      <div class="section-box">
+        <h3>✏️ 名前を変更する</h3>
+        <div style="display:flex;gap:8px;">
+          <input id="detail-rename-input" class="form-input" maxlength="12" value="${escHtml(capy.name)}" />
+          <button id="btn-detail-rename" class="clay-btn btn-primary sm">変更</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button id="btn-detail-sleep" class="clay-btn btn-secondary">
+          ${capy.sleeping ? '☀️ 起こす' : '💤 お昼寝させる'}
+        </button>
+        <button id="btn-detail-acc" class="clay-btn btn-accent">
+          🍊 頭アクセを着せ替え
+        </button>
+        <button id="btn-detail-shift" class="clay-btn btn-primary" style="grid-column:1 / -1;">
+          ${capy.assignedToCafe ? '🏠 おうちへ帰らせる' : '☕ カフェへ出勤させる'}
+        </button>
+      </div>
+    `;
+
+    openModal(`🐹 ${capy.name} のプロフィール`, html, (body) => {
+      body.querySelector('#btn-detail-rename')?.addEventListener('click', () => {
+        const val = body.querySelector('#detail-rename-input')?.value || '';
+        const res = renameCapybara(capy.id, val);
+        showToast(res.message);
+        if (res.ok) {
+          sound.playPop();
+          render();
+        }
+      });
+
+      body.querySelector('#btn-detail-sleep')?.addEventListener('click', () => {
+        const res = toggleSleep(capy.id);
+        showToast(res.message);
+        if (res.ok) {
+          sound.playPop();
+          render();
+        }
+      });
+
+      body.querySelector('#btn-detail-acc')?.addEventListener('click', () => {
+        openShopModal('acc');
+      });
+
+      body.querySelector('#btn-detail-shift')?.addEventListener('click', () => {
+        const res = cafeSim.toggleCapyShift(capy.id);
+        showToast(res.message);
+        if (res.ok) {
+          sound.playPop();
+          render();
+        }
+      });
+    });
+  };
   render();
 }

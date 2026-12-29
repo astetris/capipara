@@ -10,6 +10,40 @@ import {
 import { getCatalogItem, COAT_VARIETIES } from './catalogData.js';
 
 // 最大6テーブル（12席）分の座標定義
+
+function createCafeSignTexture(cafeName, isOpen) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 160;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#4A2F1E';
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.strokeStyle = '#E8B872';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 496, 144);
+
+  ctx.fillStyle = '#FFF7E8';
+  ctx.font = '800 38px "M PLUS Rounded 1c", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(cafeName || 'カピパラCafe', 256, 62);
+
+  // OPEN / CLOSED バッジ
+  ctx.fillStyle = isOpen ? '#6AC066' : '#8E7866';
+  ctx.beginPath();
+  ctx.roundRect(156, 98, 200, 38, 18);
+  ctx.fill();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 22px sans-serif';
+  ctx.fillText(isOpen ? '☕ OPEN 営業中' : '🌙 CLOSED 準備中', 256, 118);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 const TABLE_SPOTS = [
   { x: -2.6, z: 0.2 },
   { x:  2.6, z: 0.2 },
@@ -85,6 +119,8 @@ export class CafeWorld {
     this.staffActors = new Map(); // capyId -> { actor, wanderTimer }
     this.guestNodes = new Map();  // guestUid -> { root, bubbleObj, servedState }
     this.cafeLamps = [];
+    this.signMesh = null;
+    this.lastSignKey = '';
 
     this._buildCafeBase();
   }
@@ -232,6 +268,24 @@ export class CafeWorld {
         staff.position.set(-1.5 + i * 1.5, 0, -4.05);
         this.partTimerGroup.add(staff);
       }
+    }
+
+    // 4.5 看板ボードに店名＆営業状態を動的描画
+    const signKey = `${state.cafe.name}|${state.cafe.isOpen}`;
+    if (signKey !== this.lastSignKey) {
+      this.lastSignKey = signKey;
+      if (this.signMesh) {
+        this.group.remove(this.signMesh);
+        this.signMesh.material.map?.dispose();
+        this.signMesh.material.dispose();
+      }
+      const signTex = createCafeSignTexture(state.cafe.name, state.cafe.isOpen);
+      this.signMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.55, 0.72),
+        new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.55 })
+      );
+      this.signMesh.position.set(0, 2.55, -3.52);
+      this.group.add(this.signMesh);
     }
 
     // 5. 出勤カピバラ同期

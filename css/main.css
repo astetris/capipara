@@ -1080,3 +1080,44 @@ html, body {
   font-weight: 700;
   color: var(--brown-mid);
 }
+
+
+/* === v1.2.0 ADDITIONS === */
+.capy-identity.clickable {
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+}
+
+.capy-identity.clickable:hover,
+.capy-identity.clickable:active {
+  background: rgba(201, 136, 79, 0.14);
+}
+
+.mini-pill-btn {
+  border: 1px solid var(--border-warm);
+  background: #FFF6E6;
+  color: var(--brown-dark);
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.mini-pill-btn:active {
+  transform: scale(0.94);
+}
+
+.circle-btn.install-ready {
+  background: linear-gradient(180deg, #FFE082 0%, #F5B22B 100%);
+  border-color: #D4880F;
+  animation: pulseInstall 2.2s ease-in-out infinite;
+}
+
+@keyframes pulseInstall {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}

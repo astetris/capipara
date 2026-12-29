@@ -3,6 +3,30 @@ import { CapybaraActor } from '../graphics/capybaraMesh.js';
 import { buildFurniture, clayMat } from '../graphics/itemBuilders.js';
 import { getCatalogItem, COAT_VARIETIES } from './catalogData.js';
 
+
+function createHomeSignTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 220;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#F7E5C8';
+  ctx.fillRect(0, 0, 512, 220);
+  ctx.strokeStyle = '#B8824E';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(10, 10, 492, 200);
+  ctx.fillStyle = '#4A3121';
+  ctx.font = '800 38px "M PLUS Rounded 1c", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('カピバラのパラダイス', 256, 86);
+  ctx.fillStyle = '#9C6839';
+  ctx.font = '700 24px sans-serif';
+  ctx.fillText('🍊 MY HOME & ONSEN ♨️', 256, 148);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 const FURNITURE_SLOTS = {
   bath:   { pos: new THREE.Vector3(-2.35, 0, -1.45), rotY: 0.25 },
   lounge: { pos: new THREE.Vector3(2.35, 0, -1.35),  rotY: -0.35 },
@@ -110,7 +134,9 @@ export class HomeWorld {
     signGroup.rotation.y = 0.55;
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.05, 10), fenceMat);
     pole.position.y = 0.52;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.08), clayMat(0xf4dec1));
+    const signMat = new THREE.MeshStandardMaterial({ map: createHomeSignTexture(), roughness: 0.78 });
+    const sideMat = clayMat(0xc48b58);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.5, 0.08), [sideMat, sideMat, sideMat, sideMat, signMat, sideMat]);
     board.position.y = 0.95;
     board.castShadow = true;
     signGroup.add(pole, board);
@@ -272,6 +298,10 @@ export class HomeWorld {
     return this.actors.get(capyId)?.actor || null;
   }
 
+  getAllActors() {
+    return Array.from(this.actors.values()).map((e) => e.actor);
+  }
+
   getPickableMeshes() {
     const meshes = [];
     for (const { actor } of this.actors.values()) {
@@ -280,7 +310,7 @@ export class HomeWorld {
     return meshes;
   }
 
-  update(dt) {
+  update(dt, lockWander = false) {
     if (!this.active) return;
     this.time += dt;
 
@@ -303,7 +333,7 @@ export class HomeWorld {
     // カピバラの気まぐれ散歩AI
     for (const entry of this.actors.values()) {
       const a = entry.actor;
-      if (!a.inBath && !a.sleeping) {
+      if (!lockWander && !a.inBath && !a.sleeping) {
         entry.wanderTimer -= dt;
         if (entry.wanderTimer <= 0) {
           entry.wanderTimer = 3.5 + Math.random() * 4.5;

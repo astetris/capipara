@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.1.0',
+  version: '1.2.0',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v1.1.0公開！ネモフィラ公園＆おやつ投げミニゲーム＆癒やしBGMが追加されました🩵🎵',
+  announcement: 'v1.2.0公開！ホーム画面アプリ化・3D看板・カピバラ名前変更＆公園お宝さがし対応🍊',
   maintenanceMode: false,
 };

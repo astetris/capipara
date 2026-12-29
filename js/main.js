@@ -14,6 +14,7 @@ import {
   petCapybara,
   tickRealTimeCare,
   toggleBath,
+  explorePark,
   toggleSleep,
 } from './gameplay/care.js';
 import { cafeSim } from './gameplay/cafeSim.js';
@@ -33,6 +34,7 @@ import { initModalChrome, openModal, showToast } from './ui/modal.js';
 import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js';
 import {
   openAccountModal,
+  openCapyDetailModal,
   openCollectionModal,
   openFeedModal,
   openInboxModal,
@@ -44,6 +46,7 @@ import {
 } from './ui/modalsUI.js';
 import { initPhotoMode } from './ui/photoMode.js';
 import { checkAppUpdate } from './ui/updateModal.js';
+import { bindInstallButtons } from './ui/pwaInstall.js';
 import { initAdminDashboard } from './admin/adminUI.js';
 
 function setLoading(percent, statusText) {
@@ -78,6 +81,7 @@ async function bootstrap() {
   registerServiceWorker();
   initModalChrome();
   initAnnouncementClose();
+  bindInstallButtons();
 
   setLoading(30, '3Dクレイ箱庭＆ネモフィラ公園を構築中...');
 
@@ -159,12 +163,17 @@ async function bootstrap() {
   function startSnackMiniGame() {
     const state = store.getState();
     const isPark = state.activeScene === 'park';
-    const getActors = () => {
-      if (isPark) return parkWorld.getAllActors();
-      const list = [];
-      for (const { actor } of homeWorld.actors.values()) list.push(actor);
-      return list;
-    };
+    if (!isPark) {
+      store.mutate((s) => {
+        for (const c of s.capybaras) {
+          if (!c.assignedToCafe) {
+            c.inBath = false;
+            c.sleeping = false;
+          }
+        }
+      }, { save: false });
+    }
+    const getActors = () => (isPark ? parkWorld.getAllActors() : homeWorld.getAllActors());
 
     if (getActors().length === 0) {
       showToast('おうち（または公園）にカピバラがいる状態で遊んでね！');
@@ -332,6 +341,19 @@ async function bootstrap() {
   }
 
   // --- HUD配線 ---
+  document.getElementById('btn-open-capy-detail')?.addEventListener('click', () => {
+    sound.playPop();
+    openCapyDetailModal();
+  });
+  document.getElementById('btn-quick-sleep')?.addEventListener('click', () => {
+    const res = toggleSleep();
+    showToast(res.message);
+    if (res.ok) {
+      sound.playPop();
+      const { pos } = getActorHeadPos(res.capyId);
+      effects.spawnBurst('zzz', pos, 4);
+    }
+  });
   document.getElementById('btn-prev-capy')?.addEventListener('click', () => cycleSelectedCapy(-1));
   document.getElementById('btn-next-capy')?.addEventListener('click', () => cycleSelectedCapy(1));
 
@@ -444,9 +466,15 @@ async function bootstrap() {
         });
       } else if (act === 'photo') {
         photoMode.enter();
-      } else if (act === 'sleep_home') {
-        const res = toggleSleep();
-        showToast(res.message);
+      } else if (act === 'explore') {
+        const res = explorePark();
+        showToast(res.message, 3400);
+        if (res.ok) {
+          sound.playCoin();
+          const { actor, pos } = getActorHeadPos(res.capyId);
+          actor?.triggerSquish(0.25);
+          effects.spawnBurst('sparkle', pos, 8);
+        }
       }
     });
   });
@@ -669,7 +697,7 @@ async function bootstrap() {
     const dt = Math.min(0.08, clock.getDelta());
 
     cameraRig.update(dt);
-    homeWorld.update(dt);
+    homeWorld.update(dt, snackGame.isRunning());
     cafeWorld.update(dt);
     parkWorld.update(dt, snackGame.isRunning());
     cafeSim.update(dt);

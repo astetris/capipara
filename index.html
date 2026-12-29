@@ -4,12 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#C48A55" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="カピパラ" />
   <title>カピバラのパラダイス | 3Dリアルタイム育成＆カフェ経営</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,14 +31,14 @@
   <!-- ローディング画面 -->
   <div id="loading-screen" class="overlay-screen">
     <div class="loading-card clay-card">
-      <img src="./assets/icon.svg" alt="カピバラのパラダイス" class="loading-icon" />
+      <img src="./assets/icon-192.png" alt="カピバラのパラダイス" class="loading-icon" />
       <div class="brand-kicker">Capybara Paradise</div>
       <h1 class="brand-title">カピバラのパラダイス</h1>
       <p class="loading-subtitle" id="loading-status">ゆず湯とネモフィラ畑を準備しています...</p>
       <div class="progress-track">
         <div class="progress-fill" id="loading-bar" style="width: 15%"></div>
       </div>
-      <div class="version-pill" id="loading-version">v1.1.0</div>
+      <div class="version-pill" id="loading-version">v1.2.0</div>
     </div>
   </div>
 
@@ -44,7 +46,7 @@
   <div id="title-screen" class="overlay-screen hidden">
     <div class="title-card clay-card">
       <div class="title-badge">略称：カピパラ</div>
-      <img src="./assets/icon.svg" alt="カピバラのパラダイス" class="title-icon" />
+      <img src="./assets/icon-192.png" alt="カピバラのパラダイス" class="title-icon" />
       <div class="brand-kicker">Capybara Paradise</div>
       <h1 class="brand-title lg">カピバラのパラダイス</h1>
       <p class="title-desc">
@@ -69,6 +71,9 @@
         <button id="btn-login-guest" class="clay-btn btn-primary">
           🍊 ゲストとして今すぐはじめる
         </button>
+        <button id="btn-title-install" class="clay-btn btn-accent sm">
+          📲 ホーム画面にアプリをインストール
+        </button>
       </div>
 
       <div id="email-auth-box" class="email-form hidden">
@@ -81,7 +86,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="title-version-label">カピバラのパラダイス v1.1.0</span>
+        <span id="title-version-label">カピバラのパラダイス v1.2.0</span>
         <button id="btn-title-admin" class="text-link">管理者入口</button>
       </div>
     </div>
@@ -121,7 +126,7 @@
     <header class="hud-top">
       <div class="hud-brand-group">
         <div class="hud-brand-pill">
-          <img src="./assets/icon.svg" alt="" class="mini-icon" />
+          <img src="./assets/icon-192.png" alt="" class="mini-icon" />
           <div class="hud-brand-texts">
             <span class="hud-game-name">カピバラのパラダイス</span>
             <span class="hud-scene-sub" id="hud-scene-label">マイホーム</span>
@@ -144,6 +149,7 @@
           <strong id="hud-rating">1.0</strong>
         </div>
         <div class="hud-top-actions">
+          <button id="btn-hud-install" class="circle-btn" title="ホーム画面にインストール">📲</button>
           <button id="btn-open-inbox" class="circle-btn" title="プレゼント・お知らせ">
             🎁<span id="inbox-dot" class="badge-dot hidden"></span>
           </button>
@@ -153,11 +159,11 @@
       </div>
     </header>
 
-    <!-- 左上：カピバラ ステータスカード -->
+    <!-- 左上：カピバラ ステータスカード（名前タップで詳細＆名前変更・右に1タップお昼寝） -->
     <aside id="capy-status-card" class="status-panel clay-glass">
       <div class="capy-header-row">
         <button id="btn-prev-capy" class="tiny-nav" title="前のカピバラ">◀</button>
-        <div class="capy-identity">
+        <div class="capy-identity clickable" id="btn-open-capy-detail" title="タップしてプロフィール・名前変更">
           <div class="capy-name-row">
             <strong id="capy-name">まだいません</strong>
             <span id="capy-stage-tag" class="mini-tag">ベビー</span>
@@ -195,7 +201,10 @@
 
       <div class="capy-shift-row">
         <span id="capy-location-badge" class="location-badge home">🏠 おうち待機</span>
-        <span id="save-indicator" class="save-indicator">☁️ 保存済</span>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <button id="btn-quick-sleep" class="mini-pill-btn" title="お昼寝ON/OFF">💤 お昼寝</button>
+          <span id="save-indicator" class="save-indicator">☁️ 保存済</span>
+        </div>
       </div>
     </aside>
 
@@ -248,14 +257,14 @@
       <!-- ネモフィラ公園用アクション -->
       <div id="actions-park" class="action-strip clay-glass hidden">
         <button class="act-btn accent" data-park-action="minigame"><span class="act-ico">🍉</span><span>おやつ投げ</span></button>
+        <button class="act-btn" data-park-action="explore"><span class="act-ico">🔍</span><span>お宝さがし</span></button>
         <button class="act-btn" data-park-action="rally"><span class="act-ico">📣</span><span>みんな集合</span></button>
         <button class="act-btn" data-park-action="pet"><span class="act-ico">✋</span><span>なでる</span></button>
         <button class="act-btn" data-park-action="feed"><span class="act-ico">🥬</span><span>ピクニック</span></button>
         <button class="act-btn" data-park-action="photo"><span class="act-ico">📸</span><span>花畑で撮影</span></button>
-        <button class="act-btn" data-park-action="sleep_home"><span class="act-ico">💤</span><span>お昼寝切替</span></button>
       </div>
 
-      <!-- 共通メインタブドック（5タブ：おうち / カフェ / 公園 / ショップ / 図鑑） -->
+      <!-- 共通メインタブドック -->
       <nav class="main-dock clay-glass">
         <button class="dock-btn active" data-scene="home"><span>🏠</span><small>おうち</small></button>
         <button class="dock-btn" data-scene="cafe"><span>☕</span><small>カフェ</small></button>
