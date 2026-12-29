@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ★ 管理者UIDをここに設定してください（config.jsのADMIN_CONFIG.allowedUidsと揃える）
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.uid in [
+          // "ここに自分のFirebase UIDを入れる"
+        ]
+      );
+    }
+
+    // 1. ユーザー個別セーブデータ（本人のみ読み書き可、管理者は全件閲覧・サポート可）
+    match /users/{uid} {
+      allow read, write: if request.auth != null && (request.auth.uid == uid || isAdmin());
+    }
+
+    // 2. みんなのカフェ公開サマリー（ログインユーザーは閲覧＆いいね増加可、本体更新は本人）
+    match /publicCafes/{uid} {
+      allow read: if true;
+      allow create, delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow update: if request.auth != null && (
+        request.auth.uid == uid ||
+        isAdmin() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+      );
+    }
+
+    // 3. グローバル設定（全員閲覧可、管理者のみ更新可）
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 4. 運営配布プレゼント（ログインユーザーは閲覧可、管理者のみ発行可）
+    match /gifts/{giftId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+  }
+}

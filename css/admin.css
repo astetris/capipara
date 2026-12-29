@@ -1,0 +1,139 @@
+/* 管理者ダッシュボード専用スタイル */
+.admin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: #1B1815;
+  color: #F6EFE6;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #28221D;
+  border-bottom: 1px solid rgba(255, 214, 153, 0.16);
+}
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-brand h2 {
+  margin: 0;
+  font-size: 16px;
+  color: #FFE4B5;
+}
+
+.admin-brand small {
+  color: #B6A695;
+  font-size: 11px;
+}
+
+.admin-badge {
+  background: #F5B22B;
+  color: #2A1906;
+  font-weight: 900;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  letter-spacing: 0.08em;
+}
+
+.admin-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-card {
+  background: #26201B;
+  border: 1px solid rgba(255, 214, 153, 0.14);
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.admin-card h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #FFD685;
+}
+
+.admin-kpi {
+  font-size: 24px;
+  font-weight: 800;
+  color: #FFF;
+}
+
+.admin-form-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.admin-form-row input,
+.admin-form-row select {
+  background: #1A1613;
+  color: #FFF;
+  border: 1px solid rgba(255, 214, 153, 0.22);
+  flex: 1;
+  min-width: 150px;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 214, 153, 0.1);
+}
+
+.admin-table th {
+  color: #D8C2A8;
+  font-weight: 800;
+}
+
+.admin-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(245, 178, 43, 0.18);
+  color: #FFD37A;
+}
