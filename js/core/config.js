@@ -8,12 +8,13 @@ export const GAME_META = {
 };
 
 export const FIREBASE_CONFIG = {
-  "apiKey": "",
-  "authDomain": "",
-  "projectId": "",
-  "storageBucket": "",
-  "messagingSenderId": "",
-  "appId": ""
+  "apiKey": "AIzaSyB_OFNFJGEegDLq-ZKuA-Vlhh2ymyQfxRQ",
+  "authDomain": "capybara-paradise-7e440.firebaseapp.com",
+  "projectId": "capybara-paradise-7e440",
+  "storageBucket": "capybara-paradise-7e440.firebasestorage.app",
+  "messagingSenderId": "587325398690",
+  "appId": "1:587325398690:web:4f1e91be0831d10e4701fb",
+  "measurementId": "G-H6WV0BB910"
 };
 
 export const ADMIN_CONFIG = {
