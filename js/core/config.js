@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.3.0',
+  version: '1.3.1',
   storagePrefix: 'capipara_v1_',
 };
 
