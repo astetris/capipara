@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.5.0',
+  version: '1.6.0',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v1.5.0公開！時間帯別オリジナルほのぼのBGM 4曲(朝/昼/夕/夜)＋カピバラ造形全面リメイク🎵🍊',
+  announcement: 'v1.6.0公開！超リアル毛並みの本物ビジュアルカピバラ（全9毛色対応）へ全面進化🍊✨',
   maintenanceMode: false,
 };
