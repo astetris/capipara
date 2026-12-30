@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.3.2',
+  version: '1.4.0',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v1.3.0大型アプデ！リアル造形＆まったり行動・♂♀交配・オンライン交換・新ミニゲーム5種＆購入提案実装🍊',
+  announcement: 'v1.4.0公開！連続ロフト骨格・3層フサフサ毛並み・立体3D眼球＆まぶたで超リアル化🍊',
   maintenanceMode: false,
 };

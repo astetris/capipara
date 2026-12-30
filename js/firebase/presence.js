@@ -1,6 +1,6 @@
-import { GAME_META } from '../core/config.js?v=1.3.2';
-import { store } from '../core/state.js?v=1.3.2';
-import { getFirebaseContext, isCloudMode } from './client.js?v=1.3.2';
+import { GAME_META } from '../core/config.js?v=1.4.0';
+import { store } from '../core/state.js?v=1.4.0';
+import { getFirebaseContext, isCloudMode } from './client.js?v=1.4.0';
 
 const LS_USERS = `${GAME_META.storagePrefix}db_users`;
 const LS_LOGS = `${GAME_META.storagePrefix}db_login_logs`;

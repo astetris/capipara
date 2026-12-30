@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.3.2';
-import { clayMat } from '../graphics/itemBuilders.js?v=1.3.2';
-import { COAT_VARIETIES, getCatalogItem } from './catalogData.js?v=1.3.2';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.4.0';
+import { clayMat } from '../graphics/itemBuilders.js?v=1.4.0';
+import { COAT_VARIETIES, getCatalogItem } from './catalogData.js?v=1.4.0';
 
 export class ParkWorld {
   constructor(parentScene, lightingRig, effects) {
