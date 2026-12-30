@@ -1,6 +1,6 @@
-import { GAME_BALANCE } from '../core/config.js';
-import { resolveSeasonEvent } from '../core/clock.js';
-import { clamp, createCapybara, store } from '../core/state.js';
+import { GAME_BALANCE } from '../core/config.js?v=1.3.2';
+import { resolveSeasonEvent } from '../core/clock.js?v=1.3.2';
+import { clamp, createCapybara, store } from '../core/state.js?v=1.3.2';
 import {
   ACCESSORIES,
   COAT_VARIETIES,
@@ -8,7 +8,7 @@ import {
   FURNITURE_CATALOG,
   PERSONALITIES,
   getCatalogItem,
-} from '../world/catalogData.js';
+} from '../world/catalogData.js?v=1.3.2';
 
 function recalcStage(capy) {
   const th = GAME_BALANCE.stageThresholds;

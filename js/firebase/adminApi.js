@@ -1,9 +1,9 @@
-import { GAME_META, GLOBAL_EVENT_DEFAULTS } from '../core/config.js';
-import { store } from '../core/state.js';
-import { getCurrentUser, isAdminUser } from './auth.js';
-import { getFirebaseContext, isCloudMode } from './client.js';
-import { isPlayerCurrentlyOnline } from './presence.js';
-import { syncManager } from './sync.js';
+import { GAME_META, GLOBAL_EVENT_DEFAULTS } from '../core/config.js?v=1.3.2';
+import { store } from '../core/state.js?v=1.3.2';
+import { getCurrentUser, isAdminUser } from './auth.js?v=1.3.2';
+import { getFirebaseContext, isCloudMode } from './client.js?v=1.3.2';
+import { isPlayerCurrentlyOnline } from './presence.js?v=1.3.2';
+import { syncManager } from './sync.js?v=1.3.2';
 
 const LS_DB_USERS = `${GAME_META.storagePrefix}db_users`;
 const LS_DB_GLOBAL = `${GAME_META.storagePrefix}db_global_config`;

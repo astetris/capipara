@@ -1,21 +1,6 @@
-const CACHE_NAME = 'capipara-cache-v1.3.1';
-const CORE_ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './assets/icon.svg',
-  './assets/icon-180.png',
-  './assets/icon-192.png',
-  './assets/icon-512.png',
-  './assets/icon-maskable-512.png',
-  './css/main.css',
-  './css/admin.css'
-];
+const CACHE_NAME = 'capipara-cache-v1.3.2';
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
-  );
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -37,8 +22,9 @@ self.addEventListener('fetch', (event) => {
   ) {
     return;
   }
+
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();

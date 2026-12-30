@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { sound } from '../core/sound.js';
-import { clamp, store } from '../core/state.js';
-import { clayMat } from '../graphics/itemBuilders.js';
+import { sound } from '../core/sound.js?v=1.3.2';
+import { clamp, store } from '../core/state.js?v=1.3.2';
+import { clayMat } from '../graphics/itemBuilders.js?v=1.3.2';
 
 const SNACK_POOL = [
   { id: 'cabbage', name: 'キャベツ玉', emoji: '🥬', color: 0x7bc96f, points: 20, radius: 0.2 },

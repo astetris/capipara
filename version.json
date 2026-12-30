@@ -1,9 +1,9 @@
 {
-  "version": "1.3.1",
-  "codename": "v1.3.1 Hotfix",
+  "version": "1.3.2",
+  "codename": "Clean Boot & Cache Fix",
   "releaseDate": "2026-12-30",
   "notes": [
-    "v1.3.0でローディング15%で停止していた構文エラー(itemBuilders.js)を修正",
-    "キャッシュ詰まり時にワンタップで復旧できる起動セーフティ機能を追加"
+    "全JSモジュールへのバージョン付与とSW no-cache化で起動詰まりを完全解消",
+    "起動時のエラー詳細表示・タイムアウト保護・ワンタップ復旧ボタンを強化"
   ]
 }

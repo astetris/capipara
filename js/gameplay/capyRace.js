@@ -1,6 +1,6 @@
-import { sound } from '../core/sound.js';
-import { clamp, store } from '../core/state.js';
-import { COAT_VARIETIES, PERSONALITIES, getCatalogItem } from '../world/catalogData.js';
+import { sound } from '../core/sound.js?v=1.3.2';
+import { clamp, store } from '../core/state.js?v=1.3.2';
+import { COAT_VARIETIES, PERSONALITIES, getCatalogItem } from '../world/catalogData.js?v=1.3.2';
 
 const NPC_RACERS = [
   { name: 'ゆず大将', coatId: 'yuzu_gold', personalityId: 'onsen', stage: 'adult', bond: 60 },

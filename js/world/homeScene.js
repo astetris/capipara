@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js';
-import { buildFurniture, clayMat } from '../graphics/itemBuilders.js';
-import { getCatalogItem, COAT_VARIETIES } from './catalogData.js';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.3.2';
+import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=1.3.2';
+import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=1.3.2';
 
 
 function createHomeSignTexture() {

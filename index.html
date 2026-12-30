@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/main.css?v=1.3.1" />
-  <link rel="stylesheet" href="./css/admin.css?v=1.3.1" />
+  <link rel="stylesheet" href="./css/main.css?v=1.3.2" />
+  <link rel="stylesheet" href="./css/admin.css?v=1.3.2" />
   <script type="importmap">
     {
       "imports": {
@@ -37,7 +37,7 @@
       <div class="progress-track">
         <div class="progress-fill" id="loading-bar" style="width: 15%"></div>
       </div>
-      <div class="version-pill" id="loading-version">v1.3.1</div>
+      <div class="version-pill" id="loading-version">v1.3.2</div>
     </div>
   </div>
 
@@ -72,7 +72,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="title-version-label">カピバラのパラダイス v1.3.1</span>
+        <span id="title-version-label">カピバラのパラダイス v1.3.2</span>
         <button id="btn-title-admin" class="text-link">管理者入口</button>
       </div>
     </div>
@@ -295,49 +295,58 @@
   </div>
 
   <div id="toast-container" class="toast-container"></div>
-  <script id="capipara-boot-watchdog">
-    (function () {
-      function showBootFallback(msg) {
-        var st = document.getElementById('loading-status');
-        var card = document.querySelector('#loading-screen .loading-card');
-        if (st && msg) st.textContent = msg;
-        if (card && !document.getElementById('btn-boot-force-refresh')) {
-          var btn = document.createElement('button');
-          btn.id = 'btn-boot-force-refresh';
-          btn.className = 'clay-btn btn-primary sm';
-          btn.style.marginTop = '10px';
-          btn.textContent = '🔄 キャッシュをクリアして再読み込み';
-          btn.onclick = async function () {
-            try {
-              if ('caches' in window) {
-                var ks = await caches.keys();
-                await Promise.all(ks.map(function (k) { return caches.delete(k); }));
-              }
-              if ('serviceWorker' in navigator) {
-                var rs = await navigator.serviceWorker.getRegistrations();
-                await Promise.all(rs.map(function (r) { return r.unregister(); }));
-              }
-            } catch (e) {}
-            location.replace(location.pathname + '?r=' + Date.now());
-          };
-          card.appendChild(btn);
-        }
+
+  <script id="capipara-boot-loader" type="module">
+    function showBootError(msg) {
+      const st = document.getElementById('loading-status');
+      const card = document.querySelector('#loading-screen .loading-card');
+      if (st && msg) st.textContent = msg;
+      if (card && !document.getElementById('btn-boot-force-refresh')) {
+        const btn = document.createElement('button');
+        btn.id = 'btn-boot-force-refresh';
+        btn.className = 'clay-btn btn-primary sm';
+        btn.style.marginTop = '10px';
+        btn.textContent = '🔄 キャッシュをクリアして再読み込み';
+        btn.onclick = async () => {
+          try {
+            if ('caches' in window) {
+              const ks = await caches.keys();
+              await Promise.all(ks.map((k) => caches.delete(k)));
+            }
+            if ('serviceWorker' in navigator) {
+              const rs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(rs.map((r) => r.unregister()));
+            }
+          } catch (e) {}
+          location.replace(location.pathname + '?v=1.3.2&r=' + Date.now());
+        };
+        card.appendChild(btn);
       }
-      window.addEventListener('error', function (e) {
-        var ls = document.getElementById('loading-screen');
-        if (ls && !ls.classList.contains('hidden')) {
-          showBootFallback('読込エラー: ' + (e.message || 'スクリプト読込失敗'));
-        }
-      });
-      setTimeout(function () {
-        var ls = document.getElementById('loading-screen');
-        var bar = document.getElementById('loading-bar');
-        if (ls && !ls.classList.contains('hidden') && bar && bar.style.width === '15%') {
-          showBootFallback('読み込みに時間がかかっています。下のボタンでキャッシュを更新してください。');
-        }
-      }, 7000);
-    })();
+    }
+    window.__capiparaShowBootError = showBootError;
+    window.addEventListener('error', (e) => {
+      const ls = document.getElementById('loading-screen');
+      if (ls && !ls.classList.contains('hidden')) {
+        showBootError('エラー: ' + (e.message || '読込失敗'));
+      }
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const ls = document.getElementById('loading-screen');
+      if (ls && !ls.classList.contains('hidden')) {
+        showBootError('通信/起動エラー: ' + (e.reason?.message || String(e.reason || '不明')));
+      }
+    });
+    setTimeout(() => {
+      const ls = document.getElementById('loading-screen');
+      if (ls && !ls.classList.contains('hidden')) {
+        showBootError('読み込みに時間がかかっています。下のボタンで最新化してください。');
+      }
+    }, 5000);
+
+    import('./js/main.js?v=1.3.2').catch((err) => {
+      console.error('[Module Import Error]', err);
+      showBootError('読込エラー: ' + (err?.message || String(err)));
+    });
   </script>
-  <script type="module" src="./js/main.js?v=1.3.1"></script>
 </body>
 </html>

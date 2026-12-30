@@ -1,6 +1,6 @@
-import { GAME_META, GLOBAL_EVENT_DEFAULTS } from '../core/config.js';
-import { createDefaultState } from '../core/state.js';
-import { getFirebaseContext, isCloudMode } from './client.js';
+import { GAME_META, GLOBAL_EVENT_DEFAULTS } from '../core/config.js?v=1.3.2';
+import { createDefaultState } from '../core/state.js?v=1.3.2';
+import { getFirebaseContext, isCloudMode } from './client.js?v=1.3.2';
 
 const LS_DB_USERS = `${GAME_META.storagePrefix}db_users`;
 const LS_DB_CAFES = `${GAME_META.storagePrefix}db_public_cafes`;

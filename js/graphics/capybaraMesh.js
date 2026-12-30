@@ -3,7 +3,7 @@ import {
   FaceTextureController,
   getBodyFurTexture,
   getSharedClayBumpTexture,
-} from './faceTexture.js';
+} from './faceTexture.js?v=1.3.2';
 
 /**
  * 本物のカピバラの骨格に寄せた頭部ジオメトリ

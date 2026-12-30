@@ -1,6 +1,6 @@
-import { GAME_BALANCE } from '../core/config.js';
-import { resolveSeasonEvent } from '../core/clock.js';
-import { clamp, store } from '../core/state.js';
+import { GAME_BALANCE } from '../core/config.js?v=1.3.2';
+import { resolveSeasonEvent } from '../core/clock.js?v=1.3.2';
+import { clamp, store } from '../core/state.js?v=1.3.2';
 import {
   CAFE_MENUS,
   CAFE_UPGRADES,
@@ -8,7 +8,7 @@ import {
   GUEST_PROFILES,
   PERSONALITIES,
   getCatalogItem,
-} from '../world/catalogData.js';
+} from '../world/catalogData.js?v=1.3.2';
 
 const GUEST_SHIRT_COLORS = [0x6ea6d6, 0xe8947d, 0x7cb885, 0xc79ad8, 0xe6be63, 0x67b8b3];
 

@@ -1,23 +1,23 @@
 import * as THREE from 'three';
-import { GAME_META } from './core/config.js';
-import { getStageLabel, store } from './core/state.js';
-import { sound } from './core/sound.js';
-import { createRendererAndScene } from './graphics/scene.js';
-import { CameraRig } from './graphics/camera.js';
-import { LightingRig } from './graphics/lighting.js';
-import { EffectsManager } from './graphics/effects.js';
-import { HomeWorld } from './world/homeScene.js';
-import { CafeWorld } from './world/cafeScene.js';
-import { ParkWorld } from './world/parkScene.js';
+import { GAME_META } from './core/config.js?v=1.3.2';
+import { getStageLabel, store } from './core/state.js?v=1.3.2';
+import { sound } from './core/sound.js?v=1.3.2';
+import { createRendererAndScene } from './graphics/scene.js?v=1.3.2';
+import { CameraRig } from './graphics/camera.js?v=1.3.2';
+import { LightingRig } from './graphics/lighting.js?v=1.3.2';
+import { EffectsManager } from './graphics/effects.js?v=1.3.2';
+import { HomeWorld } from './world/homeScene.js?v=1.3.2';
+import { CafeWorld } from './world/cafeScene.js?v=1.3.2';
+import { ParkWorld } from './world/parkScene.js?v=1.3.2';
 import {
   explorePark,
   petCapybara,
   tickRealTimeCare,
   toggleBath,
   toggleSleep,
-} from './gameplay/care.js';
-import { cafeSim } from './gameplay/cafeSim.js';
-import { SnackTossGame } from './gameplay/snackGame.js';
+} from './gameplay/care.js?v=1.3.2';
+import { cafeSim } from './gameplay/cafeSim.js?v=1.3.2';
+import { SnackTossGame } from './gameplay/snackGame.js?v=1.3.2';
 import {
   getCurrentUser,
   initAuth,
@@ -26,12 +26,12 @@ import {
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
-} from './firebase/auth.js';
-import { getFirebaseContext } from './firebase/client.js';
-import { presenceManager } from './firebase/presence.js';
-import { syncManager } from './firebase/sync.js';
-import { initModalChrome, openModal, showToast } from './ui/modal.js';
-import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js';
+} from './firebase/auth.js?v=1.3.2';
+import { getFirebaseContext } from './firebase/client.js?v=1.3.2';
+import { presenceManager } from './firebase/presence.js?v=1.3.2';
+import { syncManager } from './firebase/sync.js?v=1.3.2';
+import { initModalChrome, openModal, showToast } from './ui/modal.js?v=1.3.2';
+import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=1.3.2';
 import {
   openAccountModal,
   openCapyDetailModal,
@@ -43,13 +43,21 @@ import {
   openShopModal,
   openUpgradeModal,
   openVisitCafesModal,
-} from './ui/modalsUI.js';
-import { openMiniGameHub } from './ui/miniGamesUI.js';
-import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js';
-import { initPhotoMode } from './ui/photoMode.js';
-import { checkAppUpdate } from './ui/updateModal.js';
-import { bindInstallButtons } from './ui/pwaInstall.js';
-import { initAdminDashboard } from './admin/adminUI.js';
+} from './ui/modalsUI.js?v=1.3.2';
+import { openMiniGameHub } from './ui/miniGamesUI.js?v=1.3.2';
+import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=1.3.2';
+import { initPhotoMode } from './ui/photoMode.js?v=1.3.2';
+import { checkAppUpdate } from './ui/updateModal.js?v=1.3.2';
+import { bindInstallButtons } from './ui/pwaInstall.js?v=1.3.2';
+import { initAdminDashboard } from './admin/adminUI.js?v=1.3.2';
+
+
+function withTimeout(promise, ms, fallback = null) {
+  return Promise.race([
+    promise,
+    new Promise((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
 
 function setLoading(percent, statusText) {
   const bar = document.getElementById('loading-bar');
@@ -631,8 +639,8 @@ async function bootstrap() {
     loadingEl?.classList.remove('hidden');
     setLoading(75, 'セーブデータ＆オンライン状態を同期中...');
 
-    await syncManager.start(user);
-    await presenceManager.start(user);
+    await withTimeout(syncManager.start(user), 7000, null);
+    presenceManager.start(user).catch((e) => console.warn('[Presence]', e));
     const state = store.getState();
 
     applyActiveScene(state, true);
@@ -707,7 +715,7 @@ async function bootstrap() {
   });
 
   setLoading(55, 'アカウント状態を確認中...');
-  const initialUser = await initAuth();
+  const initialUser = await withTimeout(initAuth(), 6000, null);
 
   applyActiveScene(store.getState(), true);
   const initSnap = updateClockHUD(null);
@@ -754,4 +762,9 @@ async function bootstrap() {
   animate();
 }
 
-bootstrap();
+bootstrap().catch((err) => {
+  console.error('[Boot Error]', err);
+  if (window.__capiparaShowBootError) {
+    window.__capiparaShowBootError('起動エラー: ' + (err?.message || String(err)));
+  }
+});
