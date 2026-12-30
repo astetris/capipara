@@ -1121,3 +1121,121 @@ html, body {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.07); }
 }
+
+/* === v1.2.1 UI LAYOUT FIX === */
+/* 上部HUD・お知らせ・ステータスカードを縦フロー配置にして重なりを完全に防止 */
+.hud-layer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px 0;
+}
+
+.hud-top {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  width: 100%;
+  z-index: 35;
+  pointer-events: none;
+}
+
+.hud-counters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.announcement-banner {
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+  width: min(560px, 100%);
+  align-self: center;
+  z-index: 34;
+  pointer-events: auto;
+}
+
+.status-panel {
+  position: relative;
+  top: auto;
+  left: auto;
+  z-index: 25;
+  width: min(272px, calc(100vw - 20px));
+  pointer-events: auto;
+}
+
+.status-panel.collapsed .stat-bars,
+.status-panel.collapsed .capy-shift-row {
+  display: none;
+}
+
+.status-panel.collapsed .capy-header-row {
+  margin-bottom: 0;
+}
+
+.capy-shift-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.capy-shift-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.location-badge,
+.mini-pill-btn,
+.save-indicator {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* モーダル内の横並びカードで「受け取 / る」などボタンが折り返されないよう固定 */
+.item-card > div {
+  min-width: 0;
+}
+
+.item-card .clay-btn,
+.item-card .mini-tag,
+.item-card .price-tag {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .hud-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .hud-brand-group,
+  .hud-resource-group {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .hud-clock-pill,
+  .resource-pill {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+
+  .circle-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+  }
+
+  .status-panel {
+    width: min(268px, calc(100vw - 20px));
+    padding: 9px 11px;
+  }
+}

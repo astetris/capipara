@@ -354,6 +354,13 @@ async function bootstrap() {
       effects.spawnBurst('zzz', pos, 4);
     }
   });
+  document.getElementById('btn-toggle-status-card')?.addEventListener('click', (e) => {
+    const card = document.getElementById('capy-status-card');
+    if (!card) return;
+    const isCollapsed = card.classList.toggle('collapsed');
+    e.currentTarget.textContent = isCollapsed ? '▾' : '▴';
+    sound.playPop();
+  });
   document.getElementById('btn-prev-capy')?.addEventListener('click', () => cycleSelectedCapy(-1));
   document.getElementById('btn-next-capy')?.addEventListener('click', () => cycleSelectedCapy(1));
 
