@@ -2,11 +2,13 @@ import { GAME_META, GLOBAL_EVENT_DEFAULTS } from '../core/config.js';
 import { store } from '../core/state.js';
 import { getCurrentUser, isAdminUser } from './auth.js';
 import { getFirebaseContext, isCloudMode } from './client.js';
+import { isPlayerCurrentlyOnline } from './presence.js';
 import { syncManager } from './sync.js';
 
 const LS_DB_USERS = `${GAME_META.storagePrefix}db_users`;
 const LS_DB_GLOBAL = `${GAME_META.storagePrefix}db_global_config`;
 const LS_DB_GIFTS = `${GAME_META.storagePrefix}db_gifts`;
+const LS_DB_LOGS = `${GAME_META.storagePrefix}db_login_logs`;
 
 function assertAdmin() {
   if (!isAdminUser()) {
@@ -27,7 +29,7 @@ function writeJson(key, val) {
   localStorage.setItem(key, JSON.stringify(val));
 }
 
-export async function listPlayers(limitCount = 50) {
+export async function listPlayers(limitCount = 80) {
   assertAdmin();
   const ctx = getFirebaseContext();
 
@@ -46,27 +48,61 @@ export async function listPlayers(limitCount = 50) {
 
   const users = readJson(LS_DB_USERS, {});
   return Object.values(users)
-    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .sort((a, b) => (b.lastSeenAt || b.updatedAt || 0) - (a.lastSeenAt || a.updatedAt || 0))
     .slice(0, limitCount);
+}
+
+export async function listLoginHistory(limitCount = 40) {
+  assertAdmin();
+  const ctx = getFirebaseContext();
+
+  if (isCloudMode()) {
+    try {
+      const { collection, getDocs, query, orderBy, limit } = ctx.sdk.fsMod;
+      const q = query(
+        collection(ctx.db, 'loginLogs'),
+        orderBy('loginAt', 'desc'),
+        limit(limitCount)
+      );
+      const snap = await getDocs(q);
+      const list = [];
+      snap.forEach((d) => list.push(d.data()));
+      return list;
+    } catch (err) {
+      console.warn('[Admin] loginLogs 読込失敗:', err);
+      return [];
+    }
+  }
+
+  return readJson(LS_DB_LOGS, []).slice(0, limitCount);
 }
 
 export async function getAdminOverview() {
   assertAdmin();
-  const players = await listPlayers(100);
+  const [players, loginLogs] = await Promise.all([listPlayers(100), listLoginHistory(40)]);
   const totalPlayers = players.length;
+  const onlinePlayers = players.filter((p) => isPlayerCurrentlyOnline(p));
   const totalCapys = players.reduce((acc, p) => acc + (p.capyCount || 0), 0);
-  const totalCoins = players.reduce((acc, p) => acc + (p.coins || 0), 0);
   const avgRating = totalPlayers
     ? Number((players.reduce((acc, p) => acc + Number(p.rating || 1), 0) / totalPlayers).toFixed(2))
     : 0;
 
+  // オンライン中のプレイヤーを上に並べる
+  players.sort((a, b) => {
+    const oa = isPlayerCurrentlyOnline(a) ? 1 : 0;
+    const ob = isPlayerCurrentlyOnline(b) ? 1 : 0;
+    if (oa !== ob) return ob - oa;
+    return (b.lastSeenAt || b.updatedAt || 0) - (a.lastSeenAt || a.updatedAt || 0);
+  });
+
   return {
     mode: isCloudMode() ? 'Firebase Cloud' : 'Local Demo Cloud',
     totalPlayers,
+    onlineCount: onlinePlayers.length,
     totalCapys,
-    totalCoins,
     avgRating,
     players,
+    loginLogs,
   };
 }
 
@@ -122,7 +158,6 @@ export async function sendGift({
     writeJson(LS_DB_GIFTS, list);
   }
 
-  // 自分も配布対象なら即座に受信チェック
   await syncManager.checkAndApplyGifts();
 
   return {

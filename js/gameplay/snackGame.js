@@ -175,7 +175,7 @@ export class SnackTossGame {
           nearest = a;
         }
       }
-      nearest.setMoveTarget(dest.x, dest.z);
+      nearest.setMoveTarget(dest.x, dest.z, 1.35);
     }
 
     this.projectiles.push({

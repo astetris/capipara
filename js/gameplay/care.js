@@ -20,7 +20,7 @@ function recalcStage(capy) {
   return prev !== capy.stage ? capy.stage : null;
 }
 
-export function adoptCapybara({ name, coatId, personalityId }) {
+export function adoptCapybara({ name, coatId, personalityId, gender = null }) {
   const state = store.getState();
   if (state.capybaras.length >= GAME_BALANCE.maxCapybaras) {
     return { ok: false, message: `お迎え上限（最大${GAME_BALANCE.maxCapybaras}匹）に達しています。` };
@@ -40,6 +40,7 @@ export function adoptCapybara({ name, coatId, personalityId }) {
       name: cleanName,
       coatId: coat.id,
       personalityId: personalityId || 'chill',
+      gender,
       accessoryId: s.capybaras.length === 0 ? 'yuzu_towel' : 'none',
     });
     s.capybaras.push(created);

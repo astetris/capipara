@@ -423,16 +423,26 @@ export class CafeWorld {
       }
     }
 
-    // 出勤カピバラたちがフロアを接客巡回
+    // REALISTIC_CALM_AI_V13: カフェでも落ち着いて座ったりゆっくり接客巡回
     for (const entry of this.staffActors.values()) {
+      const a = entry.actor;
       entry.wanderTimer -= dt;
       if (entry.wanderTimer <= 0) {
-        entry.wanderTimer = 2.8 + Math.random() * 3.5;
-        const tx = (Math.random() - 0.5) * 4.2;
-        const tz = -1.2 + Math.random() * 4.2;
-        entry.actor.setMoveTarget(tx, tz);
+        const r = Math.random();
+        if (r < 0.5) {
+          a.setPosture(Math.random() < 0.6 ? 'sit' : 'stand');
+          entry.wanderTimer = 10 + Math.random() * 12;
+        } else if (r < 0.72) {
+          a.setPosture('lie');
+          entry.wanderTimer = 14 + Math.random() * 14;
+        } else {
+          const tx = (Math.random() - 0.5) * 3.8;
+          const tz = -0.8 + Math.random() * 3.6;
+          a.setMoveTarget(tx, tz, 0.46);
+          entry.wanderTimer = 10 + Math.random() * 10;
+        }
       }
-      entry.actor.update(dt);
+      a.update(dt);
     }
 
     // お客さんの吹き出しふんわり揺れ

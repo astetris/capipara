@@ -1,5 +1,5 @@
 import { getRealTimeSnapshot } from '../core/clock.js';
-import { getStageLabel, store } from '../core/state.js';
+import { getGenderMeta, getStageLabel, store } from '../core/state.js';
 import { PERSONALITIES, getCatalogItem } from '../world/catalogData.js';
 import { cafeSim, getMaxSeats } from '../gameplay/cafeSim.js';
 import { getAchievementStatuses, getUnclaimedInboxCount } from '../gameplay/collection.js';
@@ -89,6 +89,7 @@ export function renderHUD(state = store.getState()) {
 
   const capy = store.getSelectedCapy();
   const nameEl = document.getElementById('capy-name');
+  const genderEl = document.getElementById('capy-gender-tag');
   const stageEl = document.getElementById('capy-stage-tag');
   const persEl = document.getElementById('capy-personality');
   const moodEl = document.getElementById('capy-mood-label');
@@ -96,6 +97,7 @@ export function renderHUD(state = store.getState()) {
 
   if (!capy) {
     if (nameEl) nameEl.textContent = 'お迎えしよう！';
+    if (genderEl) genderEl.classList.add('hidden');
     if (stageEl) stageEl.textContent = '0匹';
     if (persEl) persEl.textContent = 'ショップから購入';
     if (moodEl) moodEl.textContent = '🛒';
@@ -109,9 +111,16 @@ export function renderHUD(state = store.getState()) {
     setStatBar('bond', 0);
   } else {
     const pers = getCatalogItem(PERSONALITIES, capy.personalityId);
+    const gm = getGenderMeta(capy.gender);
     if (nameEl) nameEl.textContent = capy.name;
+    if (genderEl) {
+      genderEl.classList.remove('hidden');
+      genderEl.textContent = gm.symbol;
+      genderEl.style.background = gm.bg;
+      genderEl.style.color = gm.color;
+    }
     if (stageEl) stageEl.textContent = getStageLabel(capy.stage);
-    if (persEl) persEl.textContent = pers.name;
+    if (persEl) persEl.textContent = `${pers.name}・第${capy.generation || 1}世代`;
     if (moodEl) moodEl.textContent = isPark ? '🩵 おでかけ満喫' : getMoodText(capy);
     if (locEl) {
       if (isPark) {
@@ -131,9 +140,13 @@ export function renderHUD(state = store.getState()) {
     setStatBar('bond', capy.bond);
   }
 
+  // カフェ営業モニター＆お客さん購入オファー通知ボタン
   const livePanel = document.getElementById('cafe-live-panel');
+  const offerBtn = document.getElementById('btn-open-cafe-offer');
+  const pendingOffer = cafeSim.getPendingOffer();
+
   if (livePanel) {
-    const showLive = isCafe || (state.cafe.isOpen && !isPark);
+    const showLive = isCafe || (state.cafe.isOpen && !isPark) || Boolean(pendingOffer);
     livePanel.classList.toggle('hidden', !showLive);
     if (showLive) {
       const nameDisp = document.getElementById('cafe-name-display');
@@ -155,6 +168,13 @@ export function renderHUD(state = store.getState()) {
       if (staffEl) staffEl.textContent = `${workers} 匹`;
       if (tickerEl) tickerEl.textContent = cafeSim.getTicker();
       if (toggleLabel) toggleLabel.textContent = state.cafe.isOpen ? '営業終了' : '営業開始';
+    }
+  }
+
+  if (offerBtn) {
+    offerBtn.classList.toggle('hidden', !pendingOffer);
+    if (pendingOffer) {
+      offerBtn.textContent = `💌 ${pendingOffer.capyName}のお迎え提案あり！(${pendingOffer.offerPrice.toLocaleString()} C)`;
     }
   }
 }

@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.2.2',
+  version: '1.3.0',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -25,7 +25,7 @@ export const ADMIN_CONFIG = {
 
 export const GAME_BALANCE = {
   starterCoins: 1500,
-  maxCapybaras: 6,
+  maxCapybaras: 12,
   maxCafeSeatsBase: 4,
   tickIntervalMs: 1000,
   autoSaveDebounceMs: 3500,
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v1.2.0公開！ホーム画面アプリ化・3D看板・カピバラ名前変更＆公園お宝さがし対応🍊',
+  announcement: 'v1.3.0大型アプデ！リアル造形＆まったり行動・♂♀交配・オンライン交換・新ミニゲーム5種＆購入提案実装🍊',
   maintenanceMode: false,
 };

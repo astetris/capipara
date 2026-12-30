@@ -379,20 +379,28 @@ export class ParkWorld {
       bf.rightWing.rotation.z = -flap;
     }
 
-    // カピバラの軽快な公園ランニング散歩
+    // REALISTIC_CALM_AI_V13: 公園では草をはみながらのんびり散策（ミニゲーム時のみ俊敏ダッシュ）
     for (const entry of this.actors.values()) {
       const a = entry.actor;
       if (!lockWander) {
         entry.wanderTimer -= dt;
         if (entry.wanderTimer <= 0) {
-          entry.wanderTimer = 2.0 + Math.random() * 2.6;
-          const ang = Math.random() * Math.PI * 2;
-          const rad = 0.5 + Math.random() * 5.2;
-          a.setMoveTarget(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          const r = Math.random();
+          if (r < 0.35) {
+            a.setPosture('graze'); // 青い花畑の草をもぐもぐ
+            entry.wanderTimer = 8 + Math.random() * 9;
+          } else if (r < 0.68) {
+            a.setPosture(Math.random() < 0.5 ? 'sit' : 'stand');
+            entry.wanderTimer = 10 + Math.random() * 12;
+          } else {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 0.8 + Math.random() * 4.4;
+            a.setMoveTarget(Math.cos(ang) * rad, Math.sin(ang) * rad, 0.55);
+            entry.wanderTimer = 10 + Math.random() * 9;
+          }
         }
       }
-      a.update(dt * 1.35); // 公園では普段より元気にトコトコ速歩き！
-      // 丘の起伏に足の高さを合わせる
+      a.update(lockWander ? dt * 1.25 : dt);
       a.root.position.y = this._hillHeight(a.root.position.x, a.root.position.z) + 0.05;
     }
   }

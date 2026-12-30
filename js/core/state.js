@@ -6,41 +6,57 @@ export function createCapybara({
   coatId = 'classic',
   personalityId = 'chill',
   accessoryId = 'yuzu_towel',
+  gender = null,
+  generation = 1,
+  parents = null,
+  originalOwner = null,
 } = {}) {
   const uid = 'capy_' + Math.random().toString(36).slice(2, 10);
+  const resolvedGender =
+    gender === 'male' || gender === 'female'
+      ? gender
+      : Math.random() < 0.5
+      ? 'male'
+      : 'female';
+
   return {
     id: uid,
     name,
     coatId,
     personalityId,
     accessoryId,
+    gender: resolvedGender, // 'male' | 'female'
+    generation,
+    parents, // null or { fatherName, motherName }
+    originalOwner,
     adoptedAt: Date.now(),
+    breedCooldownUntil: 0,
     hunger: 88,
     energy: 92,
     clean: 90,
     bond: 15,
     exp: 0,
-    stage: 'baby', // baby | young | adult | master
+    stage: 'baby',
     assignedToCafe: false,
     inBath: false,
     sleeping: false,
-    expression: 'normal', // normal | happy | blissful | munch | sleep | pout | sparkle
+    expression: 'normal',
     expressionUntil: 0,
   };
 }
 
 export function createDefaultState(playerName = 'オーナー') {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     appVersion: GAME_META.version,
     playerName,
     createdAt: Date.now(),
     updatedAt: Date.now(),
     lastTickAt: Date.now(),
     coins: GAME_BALANCE.starterCoins,
-    activeScene: 'home', // 'home' | 'cafe'
+    activeScene: 'home',
     selectedCapyId: null,
-    capybaras: [], // 最初はお迎えショップで1匹目を購入してスタート！
+    capybaras: [],
     inventory: {
       foods: {
         cabbage: 4,
@@ -85,6 +101,11 @@ export function createDefaultState(playerName = 'オーナー') {
       parkVisits: 0,
       snackGamesPlayed: 0,
       snackBestScore: 0,
+      totalBreeds: 0,
+      totalTrades: 0,
+      racePlayed: 0,
+      raceWins: 0,
+      totalSoldToGuests: 0,
     },
     inbox: [
       {
@@ -102,7 +123,7 @@ export function createDefaultState(playerName = 'オーナー') {
       soundEnabled: true,
       bgmEnabled: true,
       highQuality: true,
-      timeOverride: null, // null=リアタイ / 0-23=デバッグ固定
+      timeOverride: null,
     },
   };
 }
@@ -150,7 +171,17 @@ class GameStore {
       settings: { ...base.settings, ...(rawState?.settings || {}) },
     };
 
-    // 選択中カピバラの整合性チェック
+    // v1.3.0 自動マイグレーション：既存カピバラに性別(♂/♀)・世代を安全付与
+    if (Array.isArray(merged.capybaras)) {
+      merged.capybaras.forEach((c, idx) => {
+        if (c.gender !== 'male' && c.gender !== 'female') {
+          c.gender = idx % 2 === 0 ? 'male' : 'female';
+        }
+        if (!c.generation) c.generation = 1;
+        if (!c.breedCooldownUntil) c.breedCooldownUntil = 0;
+      });
+    }
+
     if (merged.capybaras.length > 0) {
       const exists = merged.capybaras.some((c) => c.id === merged.selectedCapyId);
       if (!exists) merged.selectedCapyId = merged.capybaras[0].id;
@@ -163,9 +194,6 @@ class GameStore {
     this.notify();
   }
 
-  /**
-   * 最後に遊んでからのリアルタイム経過時間を反映（最大24時間）
-   */
   applyOfflineElapsed() {
     const now = Date.now();
     const last = this.state.lastTickAt || now;
@@ -193,7 +221,6 @@ class GameStore {
       if (c.energy >= 98) c.sleeping = false;
     }
 
-    // 営業放置中にアルバイトがいれば少しオフライン売上を加算
     if (this.state.cafe.isOpen && this.state.cafe.upgrades.part_timer > 0) {
       const staffCapy = this.state.capybaras.filter((c) => c.assignedToCafe).length;
       if (staffCapy > 0) {
@@ -260,6 +287,11 @@ export function clamp(v, min, max) {
 export function getStageLabel(stage) {
   const map = { baby: 'ベビー', young: 'ヤング', adult: 'おとな', master: '看板マスター' };
   return map[stage] || 'ベビー';
+}
+
+export function getGenderMeta(gender) {
+  if (gender === 'female') return { symbol: '♀', label: 'メス', color: '#D95D7A', bg: '#FFE4EC' };
+  return { symbol: '♂', label: 'オス', color: '#3B7EC4', bg: '#E3F0FF' };
 }
 
 export const store = new GameStore();

@@ -1,7 +1,7 @@
 import { GAME_BALANCE, GAME_META } from '../core/config.js';
 import { resolveSeasonEvent } from '../core/clock.js';
 import { sound } from '../core/sound.js';
-import { getStageLabel, store } from '../core/state.js';
+import { getGenderMeta, getStageLabel, store } from '../core/state.js';
 import {
   ACCESSORIES,
   CAFE_MENUS,
@@ -15,6 +15,7 @@ import {
 } from '../world/catalogData.js';
 import {
   adoptCapybara,
+  brushCapybara,
   buyFoodItem,
   buyOrEquipAccessory,
   buyOrPlaceFurniture,
@@ -22,7 +23,6 @@ import {
   renameCapybara,
   toggleSleep,
 } from '../gameplay/care.js';
-import { getInstallState, triggerPwaInstall } from './pwaInstall.js';
 import { cafeSim, getUpgradeCost } from '../gameplay/cafeSim.js';
 import {
   claimAchievement,
@@ -46,12 +46,11 @@ import {
   likePublicCafe,
   resetUserSave,
 } from '../firebase/firestore.js';
+import { presenceManager } from '../firebase/presence.js';
 import { syncManager } from '../firebase/sync.js';
 import { closeModal, escHtml, openModal, showToast } from './modal.js';
+import { getInstallState, triggerPwaInstall } from './pwaInstall.js';
 
-// ==========================================
-// 1. 総合ショップモーダル（お迎え・エサ・小物・家具）
-// ==========================================
 export function openShopModal(defaultTab = 'adopt', callbacks = {}) {
   let activeTab = defaultTab;
 
@@ -62,7 +61,7 @@ export function openShopModal(defaultTab = 'adopt', callbacks = {}) {
     let inner = `
       <div class="row-between" style="margin-bottom:10px;">
         <span style="font-size:12px;color:var(--brown-mid);font-weight:700;">
-          ${isFirstAdopt ? '🍊 まずは最初のカピバラをお迎えしよう！' : '稼いだコインでお迎えや模様替えを楽しもう'}
+          ${isFirstAdopt ? '🍊 まずは最初のカピバラをお迎えしよう！' : 'お迎え・エサ・限定グッズの着せ替え＆模様替え'}
         </span>
         <span class="price-tag">所持：🪙 ${Math.floor(state.coins).toLocaleString()} C</span>
       </div>
@@ -81,29 +80,39 @@ export function openShopModal(defaultTab = 'adopt', callbacks = {}) {
 
       inner += `
         <div class="section-box">
-          <h3>お迎えする子の名前＆性格</h3>
+          <h3>お迎えする子の名前・性別・性格</h3>
           <div style="display:grid;gap:8px;">
-            <input id="adopt-name-input" class="form-input" maxlength="12" placeholder="名前を入力（例：ゆずまる、もっち）" value="${isFirstAdopt ? 'ゆずまる' : ''}" />
+            <div style="display:grid;grid-template-columns:1fr auto;gap:8px;">
+              <input id="adopt-name-input" class="form-input" maxlength="12" placeholder="名前を入力（例：ゆずまる）" value="${isFirstAdopt ? 'ゆずまる' : ''}" />
+              <select id="adopt-gender-select" style="width:auto;min-width:118px;">
+                <option value="random">性別：おまかせ</option>
+                <option value="male">♂ オス</option>
+                <option value="female">♀ メス</option>
+              </select>
+            </div>
             <select id="adopt-personality-select">${personalityOpts}</select>
           </div>
         </div>
         <div class="card-grid">
           ${COAT_VARIETIES.map((c) => {
-            const canBuy = state.coins >= c.price && state.capybaras.length < GAME_BALANCE.maxCapybaras;
+            const isBreedOnly = !!c.breedOnly;
+            const canBuy = !isBreedOnly && state.coins >= c.price && state.capybaras.length < GAME_BALANCE.maxCapybaras;
             return `
-              <div class="item-card">
+              <div class="item-card" style="${isBreedOnly ? 'background:#FFF5FA;' : ''}">
                 <div class="item-card-head">
                   <span style="display:inline-flex;align-items:center;gap:6px;">
                     <span style="width:22px;height:22px;border-radius:50%;background:${c.bodyHex};border:2px solid ${c.snoutHex};display:inline-block;"></span>
                     <span class="mini-tag">${escHtml(c.rarity)}</span>
                   </span>
-                  <span class="price-tag">${c.price.toLocaleString()} C</span>
+                  <span class="price-tag">${isBreedOnly ? '非売品' : c.price.toLocaleString() + ' C'}</span>
                 </div>
                 <h4>${escHtml(c.name)}</h4>
                 <p>${escHtml(c.desc)}</p>
-                <button class="clay-btn btn-primary sm" data-adopt-coat="${c.id}" ${canBuy ? '' : 'disabled'}>
-                  お迎えする
-                </button>
+                ${
+                  isBreedOnly
+                    ? `<button class="clay-btn btn-secondary sm" disabled>💕 交配で誕生</button>`
+                    : `<button class="clay-btn btn-primary sm" data-adopt-coat="${c.id}" ${canBuy ? '' : 'disabled'}>お迎えする</button>`
+                }
               </div>
             `;
           }).join('')}
@@ -141,17 +150,22 @@ export function openShopModal(defaultTab = 'adopt', callbacks = {}) {
           ${ACCESSORIES.map((a) => {
             const owned = state.inventory.accessories.includes(a.id);
             const equipped = sel && sel.accessoryId === a.id;
+            const lockedReward = a.rewardOnly && !owned;
             return `
               <div class="item-card">
                 <div class="item-card-head">
                   <span class="item-emoji">${a.emoji}</span>
-                  <span class="price-tag">${owned ? '所持済' : a.price + ' C'}</span>
+                  <span class="price-tag">${owned ? '所持済' : lockedReward ? '限定報酬' : a.price + ' C'}</span>
                 </div>
                 <h4>${escHtml(a.name)}</h4>
                 <p>${escHtml(a.desc)}</p>
-                <button class="clay-btn ${equipped ? 'btn-secondary' : 'btn-primary'} sm" data-acc-id="${a.id}" ${!owned && state.coins < a.price ? 'disabled' : ''}>
-                  ${equipped ? '装備中 ✓' : owned ? '装備する' : '購入して装備'}
-                </button>
+                ${
+                  lockedReward
+                    ? `<button class="clay-btn btn-secondary sm" disabled>🪮 触れ合い報酬</button>`
+                    : `<button class="clay-btn ${equipped ? 'btn-secondary' : 'btn-primary'} sm" data-acc-id="${a.id}" ${!owned && state.coins < a.price ? 'disabled' : ''}>
+                        ${equipped ? '装備中 ✓' : owned ? '装備する' : '購入して装備'}
+                      </button>`
+                }
               </div>
             `;
           }).join('')}
@@ -164,6 +178,7 @@ export function openShopModal(defaultTab = 'adopt', callbacks = {}) {
           ${FURNITURE_CATALOG.map((f) => {
             const owned = state.inventory.furniture.includes(f.id);
             const placed = state.homeLayout[f.slot] === f.id;
+            const lockedReward = f.rewardOnly && !owned;
             return `
               <div class="item-card">
                 <div class="item-card-head">
@@ -171,10 +186,14 @@ export function openShopModal(defaultTab = 'adopt', callbacks = {}) {
                   <span class="mini-tag">${slotNames[f.slot] || ''}</span>
                 </div>
                 <h4>${escHtml(f.name)}</h4>
-                <p>${escHtml(f.desc)}<br><b>${owned ? '所持済' : f.price.toLocaleString() + ' C'}</b></p>
-                <button class="clay-btn ${placed ? 'btn-secondary' : 'btn-accent'} sm" data-furn-id="${f.id}" ${!owned && state.coins < f.price ? 'disabled' : ''}>
-                  ${placed ? '配置中 ✓' : owned ? 'お部屋に置く' : '購入して置く'}
-                </button>
+                <p>${escHtml(f.desc)}<br><b>${owned ? '所持済' : lockedReward ? 'ミニゲーム限定報酬' : f.price.toLocaleString() + ' C'}</b></p>
+                ${
+                  lockedReward
+                    ? `<button class="clay-btn btn-secondary sm" disabled>🪮 触れ合い報酬</button>`
+                    : `<button class="clay-btn ${placed ? 'btn-secondary' : 'btn-accent'} sm" data-furn-id="${f.id}" ${!owned && state.coins < f.price ? 'disabled' : ''}>
+                        ${placed ? '配置中 ✓' : owned ? 'お部屋に置く' : '購入して置く'}
+                      </button>`
+                }
               </div>
             `;
           }).join('')}
@@ -195,10 +214,12 @@ export function openShopModal(defaultTab = 'adopt', callbacks = {}) {
         btn.addEventListener('click', () => {
           const nameInput = body.querySelector('#adopt-name-input')?.value || '';
           const persId = body.querySelector('#adopt-personality-select')?.value || 'chill';
+          const genVal = body.querySelector('#adopt-gender-select')?.value || 'random';
           const res = adoptCapybara({
             name: nameInput || 'ゆずまる',
             coatId: btn.dataset.adoptCoat,
             personalityId: persId,
+            gender: genVal === 'random' ? null : genVal,
           });
           showToast(res.message);
           if (res.ok) {
@@ -247,9 +268,6 @@ export function openShopModal(defaultTab = 'adopt', callbacks = {}) {
   render();
 }
 
-// ==========================================
-// 2. エサやり選択モーダル
-// ==========================================
 export function openFeedModal(onFed) {
   const state = store.getState();
   const sel = store.getSelectedCapy();
@@ -261,7 +279,7 @@ export function openFeedModal(onFed) {
 
   const html = `
     <p style="margin:0 0 10px;font-size:13px;color:var(--brown-mid);">
-      <b>${escHtml(sel.name)}</b> にあげるエサを選ぼう！
+      <b>${escHtml(sel.name)}</b> にあげるエサを選ぼう！（果樹園ミニゲームでも収穫できます🍊）
     </p>
     <div class="card-grid">
       ${FOOD_CATALOG.map((f) => {
@@ -303,9 +321,6 @@ export function openFeedModal(onFed) {
   });
 }
 
-// ==========================================
-// 3. カフェ管理モーダル群（シフト・メニュー・設備・みんなのカフェ）
-// ==========================================
 export function openShiftModal() {
   const render = () => {
     const state = store.getState();
@@ -314,7 +329,7 @@ export function openShiftModal() {
         <div class="row-between">
           <div>
             <strong>店名：${escHtml(state.cafe.name)}</strong>
-            <div style="font-size:11px;color:var(--brown-mid);">出勤中のカピバラがカフェでお客さんを癒やします</div>
+            <div style="font-size:11px;color:var(--brown-mid);">出勤中の子はお客さんから購入（お迎え）提案を受けることも！</div>
           </div>
           <button id="btn-rename-cafe-inline" class="clay-btn btn-secondary sm">店名変更</button>
         </div>
@@ -326,10 +341,15 @@ export function openShiftModal() {
               ${state.capybaras
                 .map((c) => {
                   const pers = getCatalogItem(PERSONALITIES, c.personalityId);
+                  const gm = getGenderMeta(c.gender);
                   return `
                     <div class="item-card" style="flex-direction:row;align-items:center;justify-content:space-between;">
                       <div>
-                        <h4 style="margin-bottom:2px;">${escHtml(c.name)} <span class="mini-tag">${getStageLabel(c.stage)}</span></h4>
+                        <h4 style="margin-bottom:2px;">
+                          ${escHtml(c.name)}
+                          <span class="gender-pill" style="background:${gm.bg};color:${gm.color};">${gm.symbol}</span>
+                          <span class="mini-tag">${getStageLabel(c.stage)}</span>
+                        </h4>
                         <p style="margin:0;">性格：${escHtml(pers.name)} / げんき ${Math.round(c.energy)} / なつき ${Math.round(c.bond)}</p>
                       </div>
                       <button class="clay-btn ${c.assignedToCafe ? 'btn-secondary' : 'btn-primary'} sm" data-shift-id="${c.id}">
@@ -458,15 +478,16 @@ export function openUpgradeModal() {
   render();
 }
 
-export async function openVisitCafesModal() {
+export async function openVisitCafesModal({ onOpenTrade } = {}) {
   openModal('🌐 みんなのカフェ訪問＆ランキング', '<p style="text-align:center;">カフェ一覧を読み込み中...</p>');
   const cafes = await fetchPublicCafes(20);
   const me = getCurrentUser();
 
   const html = `
-    <p style="margin:0 0 12px;font-size:12px;color:var(--brown-mid);">
-      他オーナーのカフェに「いいね！」を贈ると、毎日お土産コインがもらえます🎁
-    </p>
+    <div class="row-between" style="margin-bottom:10px;">
+      <span style="font-size:12px;color:var(--brown-mid);">いいね！でお土産コイン獲得🎁</span>
+      <button id="btn-visit-to-trade" class="clay-btn btn-accent sm">🔄 オンライン交換所へ</button>
+    </div>
     <div style="display:flex;flex-direction:column;gap:8px;">
       ${cafes
         .map((c, idx) => {
@@ -490,6 +511,9 @@ export async function openVisitCafesModal() {
   `;
 
   openModal('🌐 みんなのカフェ訪問＆ランキング', html, (body) => {
+    body.querySelector('#btn-visit-to-trade')?.addEventListener('click', () => {
+      onOpenTrade?.();
+    });
     body.querySelectorAll('[data-like-cafe]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const res = await likePublicCafe(btn.dataset.likeCafe, me?.uid);
@@ -499,16 +523,13 @@ export async function openVisitCafesModal() {
           store.mutate((s) => {
             s.coins += res.rewardCoins;
           });
-          openVisitCafesModal();
+          openVisitCafesModal({ onOpenTrade });
         }
       });
     });
   });
 }
 
-// ==========================================
-// 4. 図鑑＆実績モーダル
-// ==========================================
 export function openCollectionModal() {
   let tab = 'ach';
 
@@ -552,13 +573,13 @@ export function openCollectionModal() {
       bodyHtml += `<div class="card-grid">${COAT_VARIETIES.map((c) => {
         const seen = state.collection.coats.includes(c.id);
         return `
-          <div class="item-card" style="opacity:${seen ? 1 : 0.55};">
+          <div class="item-card" style="opacity:${seen ? 1 : 0.6};">
             <div class="item-card-head">
               <span style="width:22px;height:22px;border-radius:50%;background:${seen ? c.bodyHex : '#CFC5B8'};display:inline-block;"></span>
-              <span class="mini-tag">${seen ? escHtml(c.rarity) : '???'}</span>
+              <span class="mini-tag">${seen ? escHtml(c.rarity) : c.breedOnly ? '交配限定' : '???'}</span>
             </div>
             <h4>${seen ? escHtml(c.name) : '未発見の毛色'}</h4>
-            <p>${seen ? escHtml(c.desc) : 'ショップでお迎えすると図鑑に登録されます。'}</p>
+            <p>${seen ? escHtml(c.desc) : c.breedOnly ? '♂♀の交配で稀に誕生します。' : 'ショップでお迎えすると登録されます。'}</p>
           </div>
         `;
       }).join('')}</div>`;
@@ -608,9 +629,6 @@ export function openCollectionModal() {
   render();
 }
 
-// ==========================================
-// 5. プレゼントBOX＆季節イベントモーダル
-// ==========================================
 export function openInboxModal() {
   const render = () => {
     const state = store.getState();
@@ -674,9 +692,6 @@ export function openInboxModal() {
   render();
 }
 
-// ==========================================
-// 6. アカウント・設定・2段階データリセットモーダル
-// ==========================================
 export function openAccountModal({ onLoggedOut, onResetDone, onQualityChange, onTimeOverrideChange, onOpenAdmin }) {
   let resetStep = 0;
 
@@ -723,9 +738,6 @@ export function openAccountModal({ onLoggedOut, onResetDone, onQualityChange, on
               : `<button id="btn-link-apple" class="clay-btn btn-apple sm"> Appleアカウントを連携</button>`
           }
         </div>
-        <p style="margin:8px 0 0;font-size:11px;color:var(--brown-soft);">
-          ※ Google Play Games / Apple Game Center はネイティブアプリ専用APIのため、Web版ではアプリ内「図鑑・実績・みんなのカフェ」で同等の体験を提供しています。
-        </p>
       </div>
 
       <div class="section-box">
@@ -750,10 +762,7 @@ export function openAccountModal({ onLoggedOut, onResetDone, onQualityChange, on
 
       <div class="section-box">
         <h3>📲 アプリインストール（ホーム画面追加）</h3>
-        <p style="margin:0 0 8px;font-size:12px;color:var(--brown-mid);">
-          ホーム画面にインストールすると、ブラウザの枠なしで全画面アプリとして遊べます。
-        </p>
-        <button id="btn-acc-pwa-install" class="clay-btn btn-primary sm" ${getInstallState().installed ? "disabled" : ""}>
+        <button id="btn-acc-pwa-install" class="clay-btn btn-primary sm" ${getInstallState().installed ? 'disabled' : ''}>
           ${escHtml(getInstallState().label)}
         </button>
       </div>
@@ -774,9 +783,7 @@ export function openAccountModal({ onLoggedOut, onResetDone, onQualityChange, on
         ${
           resetStep === 0
             ? `<button id="btn-reset-step1" class="clay-btn btn-danger sm">セーブデータを最初からやり直す</button>`
-            : `<p style="font-size:12px;color:#9B2E22;margin:0 0 8px;">
-                本当にすべてのカピバラ・コイン・カフェ進捗を削除しますか？この操作は取り消せません。
-              </p>
+            : `<p style="font-size:12px;color:#9B2E22;margin:0 0 8px;">本当にすべてのデータを削除しますか？この操作は取り消せません。</p>
               <div style="display:flex;gap:8px;">
                 <button id="btn-reset-step2" class="clay-btn btn-danger sm">本当に初期化する（最終確認）</button>
                 <button id="btn-reset-cancel" class="clay-btn btn-secondary sm">やめる</button>
@@ -868,6 +875,7 @@ export function openAccountModal({ onLoggedOut, onResetDone, onQualityChange, on
 
       body.querySelector('#btn-logout-now')?.addEventListener('click', async () => {
         await syncManager.forceSaveNow();
+        presenceManager.stop();
         syncManager.stop();
         await logout();
         closeModal();
@@ -904,11 +912,7 @@ export function openAccountModal({ onLoggedOut, onResetDone, onQualityChange, on
   render();
 }
 
-
-// ==========================================
-// 7. カピバラ詳細・名前変更・成長ゲージ・クイックお世話モーダル
-// ==========================================
-export function openCapyDetailModal() {
+export function openCapyDetailModal({ onBrushed, onOpenBreed } = {}) {
   const render = () => {
     const capy = store.getSelectedCapy();
     if (!capy) {
@@ -919,6 +923,7 @@ export function openCapyDetailModal() {
     const coat = getCatalogItem(COAT_VARIETIES, capy.coatId);
     const pers = getCatalogItem(PERSONALITIES, capy.personalityId);
     const acc = getCatalogItem(ACCESSORIES, capy.accessoryId || 'none');
+    const gm = getGenderMeta(capy.gender);
 
     const th = GAME_BALANCE.stageThresholds;
     let nextLabel = '最高ステージ到達！';
@@ -934,20 +939,26 @@ export function openCapyDetailModal() {
       expPct = Math.min(100, Math.round(((capy.exp - th.adult) / (th.master - th.adult)) * 100));
     }
 
+    const lineage = capy.parents
+      ? `パパ：${escHtml(capy.parents.fatherName)} × ママ：${escHtml(capy.parents.motherName)}`
+      : capy.originalOwner
+      ? `出身オーナー：${escHtml(capy.originalOwner)}`
+      : '第1世代（ショップお迎え）';
+
     const html = `
       <div class="section-box">
         <div class="row-between" style="margin-bottom:8px;">
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="width:28px;height:28px;border-radius:50%;background:${coat.bodyHex};border:3px solid ${coat.snoutHex};display:inline-block;"></span>
-            <div>
-              <strong style="font-size:16px;">${escHtml(capy.name)}</strong>
-              <span class="mini-tag">${getStageLabel(capy.stage)}</span>
-            </div>
+            <strong style="font-size:16px;">${escHtml(capy.name)}</strong>
+            <span class="gender-pill" style="background:${gm.bg};color:${gm.color};">${gm.symbol} ${gm.label}</span>
+            <span class="mini-tag">${getStageLabel(capy.stage)}</span>
           </div>
-          <span class="mini-tag">${escHtml(coat.name)}</span>
+          <span class="mini-tag">第${capy.generation || 1}世代</span>
         </div>
-        <p style="margin:0 0 8px;font-size:12px;color:var(--brown-mid);">
-          性格：<b>${escHtml(pers.name)}</b>（${escHtml(pers.desc)}）<br>
+        <p style="margin:0 0 8px;font-size:12px;color:var(--brown-mid);line-height:1.55;">
+          毛色：<b>${escHtml(coat.name)}</b> / 性格：<b>${escHtml(pers.name)}</b><br>
+          血統：${lineage}<br>
           頭アクセ：${acc.emoji} ${escHtml(acc.name)} / 累計EXP：<b>${Math.floor(capy.exp)}</b>
         </p>
         <div class="stat-track" style="height:10px;margin-bottom:4px;">
@@ -965,12 +976,10 @@ export function openCapyDetailModal() {
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <button id="btn-detail-sleep" class="clay-btn btn-secondary">
-          ${capy.sleeping ? '☀️ 起こす' : '💤 お昼寝させる'}
-        </button>
-        <button id="btn-detail-acc" class="clay-btn btn-accent">
-          🍊 頭アクセを着せ替え
-        </button>
+        <button id="btn-detail-brush" class="clay-btn btn-accent">🪮 ブラッシング</button>
+        <button id="btn-detail-sleep" class="clay-btn btn-secondary">${capy.sleeping ? '☀️ 起こす' : '💤 お昼寝させる'}</button>
+        <button id="btn-detail-acc" class="clay-btn btn-secondary">🍊 頭アクセ着せ替え</button>
+        <button id="btn-detail-breed" class="clay-btn btn-primary">💕 交配ルームへ</button>
         <button id="btn-detail-shift" class="clay-btn btn-primary" style="grid-column:1 / -1;">
           ${capy.assignedToCafe ? '🏠 おうちへ帰らせる' : '☕ カフェへ出勤させる'}
         </button>
@@ -988,6 +997,16 @@ export function openCapyDetailModal() {
         }
       });
 
+      body.querySelector('#btn-detail-brush')?.addEventListener('click', () => {
+        const res = brushCapybara(capy.id);
+        showToast(res.message);
+        if (res.ok) {
+          sound.playPop();
+          onBrushed?.(res);
+          render();
+        }
+      });
+
       body.querySelector('#btn-detail-sleep')?.addEventListener('click', () => {
         const res = toggleSleep(capy.id);
         showToast(res.message);
@@ -997,9 +1016,8 @@ export function openCapyDetailModal() {
         }
       });
 
-      body.querySelector('#btn-detail-acc')?.addEventListener('click', () => {
-        openShopModal('acc');
-      });
+      body.querySelector('#btn-detail-acc')?.addEventListener('click', () => openShopModal('acc'));
+      body.querySelector('#btn-detail-breed')?.addEventListener('click', () => onOpenBreed?.());
 
       body.querySelector('#btn-detail-shift')?.addEventListener('click', () => {
         const res = cafeSim.toggleCapyShift(capy.id);

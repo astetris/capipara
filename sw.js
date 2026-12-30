@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capipara-cache-v1.2.2';
+const CACHE_NAME = 'capipara-cache-v1.3.0';
 const CORE_ASSETS = [
   './',
   './index.html',

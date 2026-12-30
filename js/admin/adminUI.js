@@ -13,13 +13,26 @@ import {
   sendGift,
   updateGlobalConfig,
 } from '../firebase/adminApi.js';
+import { formatRelativeTime, isPlayerCurrentlyOnline } from '../firebase/presence.js';
 import { escHtml, showToast } from '../ui/modal.js';
+
+function formatDateTime(ts) {
+  if (!ts) return '-';
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${mm}/${dd} ${hh}:${mi}:${ss}`;
+}
 
 export function initAdminDashboard({ onClosed } = {}) {
   const overlay = document.getElementById('admin-overlay');
   const content = document.getElementById('admin-content');
   const uidDisp = document.getElementById('admin-uid-display');
   const closeBtn = document.getElementById('btn-admin-close');
+  let selectedPlayerUid = null;
 
   const close = () => {
     overlay?.classList.add('hidden');
@@ -62,7 +75,7 @@ export function initAdminDashboard({ onClosed } = {}) {
     if (uidDisp) {
       uidDisp.textContent = user ? `ログインUID: ${user.uid}` : 'ローカル管理者セッション';
     }
-    content.innerHTML = '<div class="admin-card">管理データを読み込み中...</div>';
+    content.innerHTML = '<div class="admin-card">リアルタイム接続＆ログイン履歴を読み込み中...</div>';
 
     try {
       const ov = await getAdminOverview();
@@ -73,24 +86,155 @@ export function initAdminDashboard({ onClosed } = {}) {
         ...FOOD_CATALOG.map((f) => `<option value="${f.id}">${f.emoji} ${escHtml(f.name)}</option>`),
       ].join('');
 
+      const sceneMap = { home: '🏠おうち', cafe: '☕カフェ', park: '🩵公園' };
+      const pickedPlayer = selectedPlayerUid
+        ? ov.players.find((p) => p.uid === selectedPlayerUid)
+        : null;
+
       content.innerHTML = `
+        <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+          <button id="btn-adm-refresh" class="clay-btn btn-secondary sm">🔄 オンライン状況を最新に更新</button>
+        </div>
+
         <div class="admin-grid">
           <div class="admin-card">
-            <h3>接続基盤</h3>
-            <div class="admin-kpi" style="font-size:16px;">${escHtml(ov.mode)}</div>
+            <h3>🟢 現在オンライン</h3>
+            <div class="admin-kpi" style="color:#7CE68A;">${ov.onlineCount} 人</div>
+            <small style="color:#B6A695;">接続基盤: ${escHtml(ov.mode)}</small>
+          </div>
+          <div class="admin-card">
+            <h3>👥 総オーナー数</h3>
+            <div class="admin-kpi">${ov.totalPlayers.toLocaleString()} 人</div>
             <small style="color:#B6A695;">App v${GAME_META.version}</small>
           </div>
           <div class="admin-card">
-            <h3>登録オーナー数</h3>
-            <div class="admin-kpi">${ov.totalPlayers.toLocaleString()} 人</div>
-          </div>
-          <div class="admin-card">
-            <h3>総カピバラ飼育数</h3>
+            <h3>🐹 総カピバラ数</h3>
             <div class="admin-kpi">${ov.totalCapys.toLocaleString()} 匹</div>
           </div>
           <div class="admin-card">
-            <h3>平均カフェ評価</h3>
+            <h3>★ 平均カフェ評価</h3>
             <div class="admin-kpi">★ ${ov.avgRating.toFixed(2)}</div>
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <h3>🟢 プレイヤー一覧 ＆ リアルタイム稼働モニター（行タップで詳細＆配布先セット）</h3>
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>状態</th>
+                  <th>オーナー名</th>
+                  <th>現在エリア</th>
+                  <th>最終アクセス</th>
+                  <th>端末</th>
+                  <th>カピバラ</th>
+                  <th>コイン</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  ov.players.length === 0
+                    ? '<tr><td colspan="7" style="text-align:center;color:#998A7A;">まだプレイヤーデータがありません</td></tr>'
+                    : ov.players
+                        .map((p) => {
+                          const online = isPlayerCurrentlyOnline(p);
+                          const seenAt = p.lastSeenAt || p.updatedAt;
+                          return `
+                            <tr data-pick-uid="${escHtml(p.uid)}" style="cursor:pointer;${selectedPlayerUid === p.uid ? 'background:rgba(245,178,43,0.16);' : ''}">
+                              <td>
+                                <span class="admin-pill" style="background:${online ? 'rgba(82,214,105,0.22)' : 'rgba(180,170,160,0.16)'};color:${online ? '#7CE68A' : '#B6A695'};">
+                                  ${online ? '🟢 オンライン' : '⚪ オフライン'}
+                                </span>
+                              </td>
+                              <td><b>${escHtml(p.playerName || 'オーナー')}</b><br><small style="color:#9E8F80;">${escHtml(p.cafeName || '')}</small></td>
+                              <td>${sceneMap[p.activeScene] || '🏠おうち'}</td>
+                              <td>${formatRelativeTime(seenAt)}<br><small style="color:#9E8F80;">${formatDateTime(seenAt)}</small></td>
+                              <td>${escHtml(p.lastDevice || '-')}</td>
+                              <td>${p.capyCount || 0} 匹</td>
+                              <td>${Math.floor(p.coins || 0).toLocaleString()} C</td>
+                            </tr>
+                          `;
+                        })
+                        .join('')
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        ${
+          pickedPlayer
+            ? `
+          <div class="admin-card" style="border-color:rgba(245,178,43,0.45);">
+            <h3>🔎 選択中オーナー詳細：${escHtml(pickedPlayer.playerName || 'オーナー')}（UID: <code>${escHtml(pickedPlayer.uid)}</code>）</h3>
+            <p style="font-size:12px;color:#D8C6B4;margin:0 0 8px;">
+              メール: ${escHtml(pickedPlayer.email || '未登録')} / 評価: ★${Number(pickedPlayer.rating || 1).toFixed(1)} / 端末: ${escHtml(pickedPlayer.lastDevice || '-')}
+            </p>
+            <div style="font-size:12px;color:#FFD685;font-weight:700;margin-bottom:4px;">このプレイヤーの過去ログイン履歴（最新10件）：</div>
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <thead><tr><th>ログイン日時</th><th>認証方式</th><th>端末</th><th>バージョン</th></tr></thead>
+                <tbody>
+                  ${
+                    (pickedPlayer.recentLogins || []).length === 0
+                      ? '<tr><td colspan="4" style="color:#998A7A;">まだログイン履歴がありません</td></tr>'
+                      : [...pickedPlayer.recentLogins]
+                          .reverse()
+                          .slice(0, 10)
+                          .map(
+                            (l) => `
+                              <tr>
+                                <td>${formatDateTime(l.loginAt)}</td>
+                                <td>${escHtml(l.provider || '-')}</td>
+                                <td>${escHtml(l.device || '-')}</td>
+                                <td>v${escHtml(l.appVersion || '-')}</td>
+                              </tr>
+                            `
+                          )
+                          .join('')
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        <div class="admin-card">
+          <h3>📜 全プレイヤー 過去のログイン履歴タイムライン（最新40件）</h3>
+          <div class="admin-table-wrap" style="max-height:240px;overflow-y:auto;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>ログイン日時</th>
+                  <th>オーナー名</th>
+                  <th>認証方式</th>
+                  <th>端末</th>
+                  <th>Ver</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  ov.loginLogs.length === 0
+                    ? '<tr><td colspan="5" style="text-align:center;color:#998A7A;">まだログイン履歴がありません</td></tr>'
+                    : ov.loginLogs
+                        .map(
+                          (log) => `
+                          <tr>
+                            <td>${formatDateTime(log.loginAt)}</td>
+                            <td>${escHtml(log.playerName || 'オーナー')}</td>
+                            <td><span class="admin-pill">${escHtml(log.provider || 'guest')}</span></td>
+                            <td>${escHtml(log.device || '-')}</td>
+                            <td>v${escHtml(log.appVersion || '-')}</td>
+                          </tr>
+                        `
+                        )
+                        .join('')
+                }
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -117,7 +261,7 @@ export function initAdminDashboard({ onClosed } = {}) {
         <div class="admin-card">
           <h3>🎁 コイン＆限定アイテム配布（プレゼントBOX送信）</h3>
           <div class="admin-form-row">
-            <input id="adm-gift-target" value="ALL" placeholder="対象UID（ALLで全員配布）" />
+            <input id="adm-gift-target" value="${escHtml(selectedPlayerUid || 'ALL')}" placeholder="対象UID（ALLで全員配布）" />
             <input id="adm-gift-title" value="運営からのお礼プレゼント🍊" placeholder="プレゼントタイトル" />
           </div>
           <div class="admin-form-row">
@@ -134,45 +278,9 @@ export function initAdminDashboard({ onClosed } = {}) {
             <button id="btn-adm-lock" class="clay-btn btn-danger sm">管理者ロック</button>
           </div>
         </div>
-
-        <div class="admin-card">
-          <h3>👥 登録プレイヤー一覧（行クリックで対象UIDにセット）</h3>
-          <div class="admin-table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>オーナー名</th>
-                  <th>カフェ名</th>
-                  <th>カピバラ</th>
-                  <th>所持コイン</th>
-                  <th>評価</th>
-                  <th>UID</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${
-                  ov.players.length === 0
-                    ? '<tr><td colspan="6" style="text-align:center;color:#998A7A;">まだプレイヤーデータがありません</td></tr>'
-                    : ov.players
-                        .map(
-                          (p) => `
-                          <tr data-pick-uid="${escHtml(p.uid)}" style="cursor:pointer;">
-                            <td>${escHtml(p.playerName || 'オーナー')}</td>
-                            <td>${escHtml(p.cafeName || '-')}</td>
-                            <td><span class="admin-pill">${p.capyCount || 0} 匹</span></td>
-                            <td>${Math.floor(p.coins || 0).toLocaleString()} C</td>
-                            <td>★ ${Number(p.rating || 1).toFixed(1)}</td>
-                            <td><code>${escHtml(p.uid)}</code></td>
-                          </tr>
-                        `
-                        )
-                        .join('')
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
       `;
+
+      content.querySelector('#btn-adm-refresh')?.addEventListener('click', () => renderDashboard());
 
       content.querySelector('#btn-adm-save-global')?.addEventListener('click', async () => {
         const res = await updateGlobalConfig({
@@ -210,9 +318,8 @@ export function initAdminDashboard({ onClosed } = {}) {
 
       content.querySelectorAll('[data-pick-uid]').forEach((row) => {
         row.addEventListener('click', () => {
-          const input = content.querySelector('#adm-gift-target');
-          if (input) input.value = row.dataset.pickUid;
-          showToast(`配布対象UIDに ${row.dataset.pickUid} をセットしました`);
+          selectedPlayerUid = row.dataset.pickUid;
+          renderDashboard();
         });
       });
     } catch (err) {

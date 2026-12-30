@@ -258,6 +258,42 @@ export function buildFurniture(furnitureId) {
     result.lampLight = lamp;
   }
 
+  } else if (furnitureId === 'wood_capy_statue') {
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.22, 18), clayMat(0x7d4e2a));
+    pedestal.position.y = 0.11;
+    pedestal.castShadow = true;
+    const wBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), clayMat(0xb67d4a, { roughness: 0.72 }));
+    wBody.scale.set(0.85, 0.85, 1.35);
+    wBody.position.set(0, 0.44, -0.05);
+    wBody.castShadow = true;
+    const wHead = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.34), clayMat(0xb67d4a, { roughness: 0.72 }));
+    wHead.position.set(0, 0.64, 0.28);
+    wHead.castShadow = true;
+    group.add(pedestal, wBody, wHead);
+  } else if (furnitureId === 'yuzu_toy_ball') {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.38, 22, 16), clayMat(0xf7b933, { roughness: 0.48 }));
+    ball.position.y = 0.38;
+    ball.castShadow = true;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 10, 24), clayMat(0x63a651));
+    band.position.y = 0.38;
+    group.add(ball, band);
+  } else if (furnitureId === 'hammock_bed') {
+    const frameMat = clayMat(0x8c5a34);
+    [-0.95, 0.95].forEach((px) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.15, 10), frameMat);
+      post.position.set(px, 0.57, 0);
+      post.castShadow = true;
+      group.add(post);
+    });
+    const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.8, 18, 1, true, 0, Math.PI), clayMat(0xf9ebd2, { roughness: 0.95 }));
+    cloth.material.side = THREE.DoubleSide;
+    cloth.rotation.z = Math.PI / 2;
+    cloth.rotation.x = Math.PI;
+    cloth.position.y = 0.72;
+    cloth.castShadow = true;
+    group.add(cloth);
+  }
+
   return result;
 }
 

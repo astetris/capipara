@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/main.css?v=1.2.2" />
-  <link rel="stylesheet" href="./css/admin.css?v=1.2.2" />
+  <link rel="stylesheet" href="./css/main.css?v=1.3.0" />
+  <link rel="stylesheet" href="./css/admin.css?v=1.3.0" />
   <script type="importmap">
     {
       "imports": {
@@ -28,21 +28,19 @@
   </script>
 </head>
 <body>
-  <!-- ローディング画面 -->
   <div id="loading-screen" class="overlay-screen">
     <div class="loading-card clay-card">
       <img src="./assets/icon-192.png" alt="カピバラのパラダイス" class="loading-icon" />
       <div class="brand-kicker">Capybara Paradise</div>
       <h1 class="brand-title">カピバラのパラダイス</h1>
-      <p class="loading-subtitle" id="loading-status">ゆず湯とネモフィラ畑を準備しています...</p>
+      <p class="loading-subtitle" id="loading-status">リアルなカピバラたちの毛並みを整えています...</p>
       <div class="progress-track">
         <div class="progress-fill" id="loading-bar" style="width: 15%"></div>
       </div>
-      <div class="version-pill" id="loading-version">v1.2.2</div>
+      <div class="version-pill" id="loading-version">v1.3.0</div>
     </div>
   </div>
 
-  <!-- タイトル・ログイン画面 -->
   <div id="title-screen" class="overlay-screen hidden">
     <div class="title-card clay-card">
       <div class="title-badge">略称：カピパラ</div>
@@ -50,30 +48,18 @@
       <div class="brand-kicker">Capybara Paradise</div>
       <h1 class="brand-title lg">カピバラのパラダイス</h1>
       <p class="title-desc">
-        おうちで毎日まったり育てて、<br />
-        カフェ経営＆ネモフィラ公園へおでかけしよう。
+        おうちで毎日まったり育てて、交配・交換・ミニゲーム・<br />
+        カフェ経営まで楽しめる3Dカピバラ育成ライフ。
       </p>
 
-      <div id="auth-status-banner" class="info-pill">
-        クラウド接続状態を確認中...
-      </div>
+      <div id="auth-status-banner" class="info-pill">クラウド接続状態を確認中...</div>
 
       <div class="auth-buttons">
-        <button id="btn-login-google" class="clay-btn btn-google">
-          <span class="btn-ico">G</span> Googleアカウントで遊ぶ
-        </button>
-        <button id="btn-login-apple" class="clay-btn btn-apple">
-          <span class="btn-ico"></span> Appleアカウントで連携
-        </button>
-        <button id="btn-login-email-toggle" class="clay-btn btn-secondary">
-          ✉️ メールアドレスでログイン / 登録
-        </button>
-        <button id="btn-login-guest" class="clay-btn btn-primary">
-          🍊 ゲストとして今すぐはじめる
-        </button>
-        <button id="btn-title-install" class="clay-btn btn-accent sm">
-          📲 ホーム画面にアプリをインストール
-        </button>
+        <button id="btn-login-google" class="clay-btn btn-google"><span class="btn-ico">G</span> Googleアカウントで遊ぶ</button>
+        <button id="btn-login-apple" class="clay-btn btn-apple"><span class="btn-ico"></span> Appleアカウントで連携</button>
+        <button id="btn-login-email-toggle" class="clay-btn btn-secondary">✉️ メールアドレスでログイン / 登録</button>
+        <button id="btn-login-guest" class="clay-btn btn-primary">🍊 ゲストとして今すぐはじめる</button>
+        <button id="btn-title-install" class="clay-btn btn-accent sm">📲 ホーム画面にアプリをインストール</button>
       </div>
 
       <div id="email-auth-box" class="email-form hidden">
@@ -86,19 +72,18 @@
       </div>
 
       <div class="title-footer">
-        <span id="title-version-label">カピバラのパラダイス v1.2.2</span>
+        <span id="title-version-label">カピバラのパラダイス v1.3.0</span>
         <button id="btn-title-admin" class="text-link">管理者入口</button>
       </div>
     </div>
   </div>
 
-  <!-- メイン3Dキャンバス -->
   <div id="canvas-wrap">
     <canvas id="game-canvas"></canvas>
     <div id="world-fx-layer"></div>
   </div>
 
-  <!-- おやつ投げミニゲーム専用HUD -->
+  <!-- 3Dおやつ投げミニゲーム専用HUD -->
   <div id="minigame-hud" class="minigame-hud hidden">
     <div class="mg-top clay-glass">
       <div class="mg-stat"><small>のこり時間</small><strong id="mg-time">30.0s</strong></div>
@@ -114,7 +99,6 @@
     </div>
   </div>
 
-  <!-- ゲームメインHUD（上部要素を自動フロー化して重なりを防止） -->
   <div id="game-hud" class="hud-layer hidden">
     <header class="hud-top">
       <div class="hud-brand-group">
@@ -134,17 +118,12 @@
 
       <div class="hud-resource-group">
         <div class="hud-counters">
-          <div class="resource-pill coin" id="hud-coin-pill">
-            <span>🪙</span>
-            <strong id="hud-coins">0</strong>
-          </div>
-          <div class="resource-pill star" id="hud-star-pill">
-            <span>★</span>
-            <strong id="hud-rating">1.0</strong>
-          </div>
+          <div class="resource-pill coin" id="hud-coin-pill"><span>🪙</span><strong id="hud-coins">0</strong></div>
+          <div class="resource-pill star" id="hud-star-pill"><span>★</span><strong id="hud-rating">1.0</strong></div>
         </div>
         <div class="hud-top-actions">
           <button id="btn-hud-install" class="circle-btn" title="ホーム画面にインストール">📲</button>
+          <button id="btn-open-trade-top" class="circle-btn" title="オンライン交換所">🔄</button>
           <button id="btn-open-inbox" class="circle-btn" title="プレゼント・お知らせ">
             🎁<span id="inbox-dot" class="badge-dot hidden"></span>
           </button>
@@ -154,20 +133,19 @@
       </div>
     </header>
 
-    <!-- お知らせバナー（ヘッダー直下に自動配置） -->
     <div id="announcement-banner" class="announcement-banner hidden">
       <span class="announcement-badge">お知らせ</span>
       <span id="announcement-text"></span>
       <button id="btn-close-announcement" class="icon-close" aria-label="閉じる">✕</button>
     </div>
 
-    <!-- カピバラ ステータスカード（ヘッダー下に自動配置＋折りたたみ可） -->
     <aside id="capy-status-card" class="status-panel clay-glass">
       <div class="capy-header-row">
         <button id="btn-prev-capy" class="tiny-nav" title="前のカピバラ">◀</button>
-        <div class="capy-identity clickable" id="btn-open-capy-detail" title="タップしてプロフィール・名前変更">
+        <div class="capy-identity clickable" id="btn-open-capy-detail" title="タップしてプロフィール・名前変更・ブラッシング">
           <div class="capy-name-row">
             <strong id="capy-name">まだいません</strong>
+            <span id="capy-gender-tag" class="gender-pill hidden">♂</span>
             <span id="capy-stage-tag" class="mini-tag">ベビー</span>
           </div>
           <div class="capy-meta-row">
@@ -211,7 +189,7 @@
       </div>
     </aside>
 
-    <!-- カフェ営業ミニモニター -->
+    <!-- カフェ営業ミニモニター ＋ 購入オファー通知ボタン -->
     <aside id="cafe-live-panel" class="cafe-live-panel clay-glass hidden">
       <div class="live-head">
         <strong id="cafe-name-display">カピパラCafe</strong>
@@ -223,9 +201,9 @@
         <div><small>出勤中</small><strong id="cafe-staff-count">0 匹</strong></div>
       </div>
       <div id="cafe-event-ticker" class="live-ticker">カピバラを出勤させて営業しよう！</div>
+      <button id="btn-open-cafe-offer" class="offer-alert-btn hidden">💌 お迎え提案が届いています！</button>
     </aside>
 
-    <!-- 右側：カメラ＆サウンドツール -->
     <div class="hud-side-tools">
       <button id="btn-camera-reset" class="tool-pill" title="視点リセット">🎯</button>
       <button id="btn-toggle-photo" class="tool-pill" title="フォトモード">📷</button>
@@ -233,14 +211,13 @@
       <button id="btn-toggle-sound" class="tool-pill" title="効果音 ON/OFF">🔊</button>
     </div>
 
-    <!-- 下部アクション＆メインドック -->
     <footer class="hud-bottom">
       <div id="actions-home" class="action-strip clay-glass">
         <button class="act-btn" data-action="pet"><span class="act-ico">✋</span><span>なでる</span></button>
         <button class="act-btn" data-action="feed"><span class="act-ico">🥬</span><span>エサ</span></button>
         <button class="act-btn" data-action="bath"><span class="act-ico">🍊</span><span>ゆず湯</span></button>
-        <button class="act-btn" data-action="brush"><span class="act-ico">🪮</span><span>ブラッシング</span></button>
-        <button class="act-btn accent" data-action="minigame"><span class="act-ico">🍉</span><span>おやつ投げ</span></button>
+        <button class="act-btn" data-action="breed"><span class="act-ico">💕</span><span>交配</span></button>
+        <button class="act-btn accent" data-action="minigames"><span class="act-ico">🎮</span><span>ミニゲーム</span></button>
         <button class="act-btn" data-action="decorate"><span class="act-ico">🛋️</span><span>もようがえ</span></button>
       </div>
 
@@ -252,15 +229,15 @@
         <button class="act-btn" data-cafe-action="shift"><span class="act-ico">📋</span><span>出勤シフト</span></button>
         <button class="act-btn" data-cafe-action="menu"><span class="act-ico">📖</span><span>メニュー開発</span></button>
         <button class="act-btn" data-cafe-action="upgrade"><span class="act-ico">✨</span><span>設備＆バイト</span></button>
-        <button class="act-btn" data-cafe-action="visit"><span class="act-ico">🌐</span><span>みんなのカフェ</span></button>
+        <button class="act-btn" data-cafe-action="visit"><span class="act-ico">🌐</span><span>みんな/交換</span></button>
       </div>
 
       <div id="actions-park" class="action-strip clay-glass hidden">
-        <button class="act-btn accent" data-park-action="minigame"><span class="act-ico">🍉</span><span>おやつ投げ</span></button>
+        <button class="act-btn accent" data-park-action="minigames"><span class="act-ico">🎮</span><span>ミニゲーム</span></button>
         <button class="act-btn" data-park-action="explore"><span class="act-ico">🔍</span><span>お宝さがし</span></button>
         <button class="act-btn" data-park-action="rally"><span class="act-ico">📣</span><span>みんな集合</span></button>
         <button class="act-btn" data-park-action="pet"><span class="act-ico">✋</span><span>なでる</span></button>
-        <button class="act-btn" data-park-action="feed"><span class="act-ico">🥬</span><span>ピクニック</span></button>
+        <button class="act-btn" data-park-action="trade"><span class="act-ico">🔄</span><span>交換所</span></button>
         <button class="act-btn" data-park-action="photo"><span class="act-ico">📸</span><span>花畑で撮影</span></button>
       </div>
 
@@ -274,7 +251,6 @@
     </footer>
   </div>
 
-  <!-- フォトモードオーバーレイ -->
   <div id="photo-overlay" class="photo-overlay hidden">
     <div class="photo-watermark">
       <span class="wm-main">カピバラのパラダイス</span>
@@ -292,7 +268,6 @@
     </div>
   </div>
 
-  <!-- 汎用モーダル -->
   <div id="modal-backdrop" class="modal-backdrop hidden">
     <div id="modal-dialog" class="modal-dialog clay-card">
       <div class="modal-header">
@@ -303,7 +278,6 @@
     </div>
   </div>
 
-  <!-- 管理者ダッシュボード -->
   <div id="admin-overlay" class="admin-overlay hidden">
     <div class="admin-shell">
       <header class="admin-header">
@@ -321,6 +295,6 @@
   </div>
 
   <div id="toast-container" class="toast-container"></div>
-  <script type="module" src="./js/main.js?v=1.2.2"></script>
+  <script type="module" src="./js/main.js?v=1.3.0"></script>
 </body>
 </html>

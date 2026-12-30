@@ -29,5 +29,23 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if isAdmin();
     }
+
+    // 6. ログイン履歴ログ（ログイン時に本人が作成可、閲覧は管理者のみ）
+    match /loginLogs/{logId} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow read: if isAdmin();
+    }
+
+    // 5. オンライン交換所
+    match /trades/{tradeId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if request.auth != null && (
+        resource.data.ownerUid == request.auth.uid ||
+        isAdmin() ||
+        (resource.data.status == 'open' && request.resource.data.status == 'completed')
+      );
+      allow delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+    }
   }
 }

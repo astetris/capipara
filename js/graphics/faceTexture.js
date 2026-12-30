@@ -1,36 +1,120 @@
 import * as THREE from 'three';
 
+function hexToRgb(hex) {
+  const clean = (hex || '#B68457').replace('#', '');
+  const n = parseInt(clean, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function shiftRgb(rgb, delta) {
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v + delta)));
+  return `rgb(${c(rgb.r)}, ${c(rgb.g)}, ${c(rgb.b)})`;
+}
+
 /**
- * クレイの微細なざらつき（手触り感）を出す軽量ノイズテクスチャ（全マテリアル共有）
+ * カピバラ特有の「硬めで長い剛毛」が後ろ向きに流れるリアルバンプマップ（共有）
  */
-let sharedClayBump = null;
+let sharedFurBump = null;
 export function getSharedClayBumpTexture() {
-  if (sharedClayBump) return sharedClayBump;
+  if (sharedFurBump) return sharedFurBump;
+  const W = 512;
+  const H = 512;
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
+  c.width = W;
+  c.height = H;
   const ctx = c.getContext('2d');
-  const img = ctx.createImageData(128, 128);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = 120 + Math.floor(Math.random() * 24);
-    img.data[i] = v;
-    img.data[i + 1] = v;
-    img.data[i + 2] = v;
-    img.data[i + 3] = 255;
+
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, W, H);
+
+  // 細かな毛束の凹凸ストロークを数千本描画
+  for (let i = 0; i < 4200; i++) {
+    const x = (i * 197.3) % W;
+    const y = (i * 89.7) % H;
+    const len = 12 + (i % 16);
+    const bright = 85 + (i % 105);
+    ctx.strokeStyle = `rgba(${bright},${bright},${bright},0.55)`;
+    ctx.lineWidth = 1.2 + (i % 2) * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (i % 5) - 2, y + len);
+    ctx.stroke();
   }
-  ctx.putImageData(img, 0, 0);
+
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(3, 3);
-  sharedClayBump = tex;
+  sharedFurBump = tex;
   return tex;
 }
 
 /**
- * 1匹のカピバラ頭部に貼る動的CanvasTextureコントローラー
- * SphereGeometry(phiStart = -PI/2) を使うことで、キャンバス中央(u=0.5, v=0.5)が
- * ちょうど正面(+Z)に反転なしで綺麗に収まる。
+ * ボディ用のリアル毛並みカラーテクスチャ（毛色ごとにキャッシュ）
+ */
+const bodyFurCache = new Map();
+export function getBodyFurTexture(coatInfo) {
+  const key = coatInfo?.id || 'classic';
+  if (bodyFurCache.has(key)) return bodyFurCache.get(key);
+
+  const W = 512;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  const baseRgb = hexToRgb(coatInfo.bodyHex);
+  const bellyRgb = hexToRgb(coatInfo.bellyHex || coatInfo.bodyHex);
+
+  // 背中〜お腹の自然な毛色グラデーション
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0.0, shiftRgb(baseRgb, -18));
+  bg.addColorStop(0.42, shiftRgb(baseRgb, 4));
+  bg.addColorStop(0.78, shiftRgb(bellyRgb, 6));
+  bg.addColorStop(1.0, shiftRgb(bellyRgb, -10));
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 本物のカピバラの硬い差し毛・アンダーコート・ハイライト毛を重層描画
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4800; i++) {
+    const x = Math.random() * W;
+    const y = Math.random() * H;
+    const len = 10 + Math.random() * 18;
+    const angle = (Math.random() - 0.5) * 0.24;
+    const tone = Math.random();
+
+    if (tone < 0.36) {
+      ctx.strokeStyle = shiftRgb(baseRgb, -30 - Math.random() * 18);
+      ctx.globalAlpha = 0.42;
+    } else if (tone < 0.72) {
+      ctx.strokeStyle = shiftRgb(baseRgb, 12 + Math.random() * 20);
+      ctx.globalAlpha = 0.36;
+    } else {
+      // 太陽に透ける金〜薄茶の差し毛
+      ctx.strokeStyle = shiftRgb(bellyRgb, 28);
+      ctx.globalAlpha = 0.26;
+    }
+    ctx.lineWidth = 1.0 + Math.random() * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.sin(angle) * len, y + Math.cos(angle) * len);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1.0;
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  bodyFurCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * 頭部用のリアル毛並み＆表情動的CanvasTexture（512x512）
  */
 export class FaceTextureController {
   constructor(coatInfo) {
@@ -43,16 +127,23 @@ export class FaceTextureController {
     this.canvas.height = 512;
     this.ctx = this.canvas.getContext('2d');
 
+    // 毛並みベースは変更時だけ再生成してまばたき負荷を最小化
+    this.baseFurCanvas = document.createElement('canvas');
+    this.baseFurCanvas.width = 512;
+    this.baseFurCanvas.height = 512;
+
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 4;
 
+    this._rebuildFurBase();
     this.redraw();
   }
 
   setCoat(coatInfo) {
     if (this.coat?.id === coatInfo.id) return;
     this.coat = coatInfo;
+    this._rebuildFurBase();
     this.redraw();
   }
 
@@ -63,180 +154,201 @@ export class FaceTextureController {
     this.redraw();
   }
 
-  redraw() {
-    const ctx = this.ctx;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
+  _rebuildFurBase() {
+    const ctx = this.baseFurCanvas.getContext('2d');
+    const W = 512;
+    const H = 512;
     const cx = W * 0.5;
     const cy = H * 0.5;
 
-    // 1. ベース毛色
-    ctx.fillStyle = this.coat.bodyHex || '#B68457';
+    const baseRgb = hexToRgb(this.coat.bodyHex);
+    const snoutRgb = hexToRgb(this.coat.snoutHex);
+    const bellyRgb = hexToRgb(this.coat.bellyHex || this.coat.bodyHex);
+
+    // ベース毛色グラデ
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, shiftRgb(baseRgb, -14));
+    g.addColorStop(0.5, this.coat.bodyHex);
+    g.addColorStop(1, shiftRgb(bellyRgb, -8));
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
-    // やわらかな上部のハイライト＆下部の陰影（クレイの立体感補助）
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, 'rgba(255, 248, 232, 0.14)');
-    grad.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
-    grad.addColorStop(1, 'rgba(65, 38, 18, 0.18)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
-
-    // さりげない毛並みストローク（クレイ粘土の温もり）
-    ctx.strokeStyle = 'rgba(255, 245, 230, 0.08)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 42; i++) {
-      const rx = (i * 73) % W;
-      const ry = (i * 47) % H;
+    // 頭部全体に繊細な毛流れ（額から後方へ放射状に流れる本物らしいファー）
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3600; i++) {
+      const x = (i * 137.5) % W;
+      const y = (i * 93.1) % H;
+      const dx = x - cx;
+      const dy = y - (cy + 20);
+      const len = 8 + (i % 10);
+      const ang = Math.atan2(dy, dx);
+      const d = (i % 3 === 0 ? -24 : i % 3 === 1 ? 14 : 26);
+      ctx.strokeStyle = shiftRgb(baseRgb, d);
+      ctx.globalAlpha = i % 3 === 2 ? 0.22 : 0.34;
+      ctx.lineWidth = 1.0 + (i % 2) * 0.6;
       ctx.beginPath();
-      ctx.moveTo(rx, ry);
-      ctx.lineTo(rx + 6, ry + 10);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * len * 0.55, y + Math.sin(ang) * len * 0.65);
       ctx.stroke();
     }
+    ctx.globalAlpha = 1.0;
 
-    // 2. カピバラ特有の濃茶色の鼻先（マズル）グラデーション
-    const snoutY = cy + 30;
-    const snoutGrad = ctx.createRadialGradient(cx, snoutY - 8, 16, cx, snoutY, 72);
-    snoutGrad.addColorStop(0, this.coat.snoutHex || '#6F482D');
-    snoutGrad.addColorStop(0.72, this.coat.snoutHex || '#6F482D');
-    snoutGrad.addColorStop(1, 'rgba(111, 72, 45, 0)');
+    // カピバラ特有の鼻先（マズル）の濃い短毛グラデーション
+    const snoutY = cy + 28;
+    const snoutGrad = ctx.createRadialGradient(cx, snoutY, 18, cx, snoutY, 82);
+    snoutGrad.addColorStop(0, shiftRgb(snoutRgb, -12));
+    snoutGrad.addColorStop(0.65, this.coat.snoutHex);
+    snoutGrad.addColorStop(1, 'rgba(90, 56, 32, 0)');
     ctx.fillStyle = snoutGrad;
     ctx.beginPath();
-    ctx.ellipse(cx, snoutY, 74, 58, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, snoutY, 82, 64, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. ほっぺ（表情で濃さ調整）
-    const blushAlpha =
-      this.expression === 'happy' || this.expression === 'blissful' || this.expression === 'sparkle'
-        ? 0.52
-        : 0.28;
-    ctx.fillStyle = `rgba(244, 146, 134, ${blushAlpha})`;
-    ctx.beginPath();
-    ctx.ellipse(cx - 72, cy + 20, 20, 11, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 72, cy + 20, 20, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 鼻先の細かい毛穴＆ひげの付け根ドット
+    ctx.fillStyle = 'rgba(30, 16, 8, 0.26)';
+    for (let s = -1; s <= 1; s += 2) {
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 4; col++) {
+          ctx.beginPath();
+          ctx.arc(cx + s * (24 + col * 9), snoutY + 12 + row * 8, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
 
-    // 4. 両目（7表情＋まばたき対応）
-    const eyeY = cy - 16;
-    const leftX = cx - 54;
-    const rightX = cx + 54;
+  redraw() {
+    const ctx = this.ctx;
+    const W = 512;
+    const H = 512;
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+
+    ctx.drawImage(this.baseFurCanvas, 0, 0);
+
     const expr = this.isBlinking && this.expression === 'normal' ? 'sleep' : this.expression;
+    const snoutY = cy + 28;
 
-    ctx.strokeStyle = '#331E12';
-    ctx.fillStyle = '#331E12';
+    // ほのかな血色（喜んでいる時だけ少し暖かく）
+    if (expr === 'happy' || expr === 'blissful' || expr === 'sparkle') {
+      ctx.fillStyle = 'rgba(232, 138, 126, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(cx - 76, cy + 16, 20, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 76, cy + 16, 20, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 本物のカピバラの目：頭の高めの位置・やや切れ長で穏やかなアーモンド型
+    const eyeY = cy - 26;
+    const leftX = cx - 64;
+    const rightX = cx + 64;
+
+    ctx.strokeStyle = '#26160D';
+    ctx.fillStyle = '#21120A';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    if (expr === 'blissful') {
-      // 温泉うっとり（下がりカーブのほわほわ閉じ目）
-      ctx.lineWidth = 7.5;
-      this._drawArcEye(ctx, leftX, eyeY + 4, 16, 0.15 * Math.PI, 0.85 * Math.PI);
-      this._drawArcEye(ctx, rightX, eyeY + 4, 16, 0.15 * Math.PI, 0.85 * Math.PI);
-    } else if (expr === 'happy' || expr === 'munch') {
-      // ニコニコにっこり目（上向きカーブ）
-      ctx.lineWidth = 7.5;
-      this._drawArcEye(ctx, leftX, eyeY + 8, 16, 1.15 * Math.PI, 1.85 * Math.PI);
-      this._drawArcEye(ctx, rightX, eyeY + 8, 16, 1.15 * Math.PI, 1.85 * Math.PI);
-    } else if (expr === 'sleep') {
-      // すやすや一本線
+    if (expr === 'blissful' || expr === 'sleep') {
+      // うっとり／すやすやの細い半月閉じ目（カピバラの温泉顔！）
       ctx.lineWidth = 6.5;
       ctx.beginPath();
-      ctx.moveTo(leftX - 15, eyeY + 2);
-      ctx.quadraticCurveTo(leftX, eyeY + 9, leftX + 15, eyeY + 2);
-      ctx.moveTo(rightX - 15, eyeY + 2);
-      ctx.quadraticCurveTo(rightX, eyeY + 9, rightX + 15, eyeY + 2);
+      ctx.moveTo(leftX - 18, eyeY);
+      ctx.quadraticCurveTo(leftX, eyeY + (expr === 'blissful' ? 9 : 6), leftX + 16, eyeY + 2);
+      ctx.moveTo(rightX - 16, eyeY + 2);
+      ctx.quadraticCurveTo(rightX, eyeY + (expr === 'blissful' ? 9 : 6), rightX + 18, eyeY);
       ctx.stroke();
-    } else if (expr === 'pout') {
-      // 拗ね・おなかすいた（ハの字まゆ＋しょんぼり目）
+    } else if (expr === 'happy' || expr === 'munch') {
+      // にっこり柔らかい三日月目
+      ctx.lineWidth = 6.5;
       ctx.beginPath();
-      ctx.ellipse(leftX, eyeY + 2, 11, 9, 0, 0, Math.PI * 2);
-      ctx.ellipse(rightX, eyeY + 2, 11, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(leftX - 14, eyeY - 12);
-      ctx.lineTo(leftX + 12, eyeY - 18);
-      ctx.moveTo(rightX + 14, eyeY - 12);
-      ctx.lineTo(rightX - 12, eyeY - 18);
+      ctx.moveTo(leftX - 16, eyeY + 4);
+      ctx.quadraticCurveTo(leftX, eyeY - 9, leftX + 16, eyeY + 4);
+      ctx.moveTo(rightX - 16, eyeY + 4);
+      ctx.quadraticCurveTo(rightX, eyeY - 9, rightX + 16, eyeY + 4);
       ctx.stroke();
-    } else if (expr === 'sparkle') {
-      // キラキラ感動目
-      [leftX, rightX].forEach((ex) => {
-        ctx.fillStyle = '#331E12';
-        ctx.beginPath();
-        ctx.ellipse(ex, eyeY, 13, 14, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.arc(ex - 4, eyeY - 4, 5, 0, Math.PI * 2);
-        ctx.arc(ex + 5, eyeY + 4, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      });
     } else {
-      // 通常：カピバラらしい少し眠たげでつぶらな楕円目
-      [leftX, rightX].forEach((ex) => {
-        ctx.fillStyle = '#331E12';
+      // リアル寄りの穏やかで眠たげなダークブラウンの瞳＋上まぶた陰影
+      [leftX, rightX].forEach((ex, i) => {
+        const side = i === 0 ? -1 : 1;
+        // 目の周りの濃いアイライン影
+        ctx.fillStyle = 'rgba(42, 24, 14, 0.35)';
         ctx.beginPath();
-        ctx.ellipse(ex, eyeY, 12, 10.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex, eyeY, 17, 11.5, side * -0.08, 0, Math.PI * 2);
         ctx.fill();
-        // 小さなハイライト
-        ctx.fillStyle = '#FFF9F0';
+
+        // 瞳本体（少し細長で優しい目）
+        ctx.fillStyle = '#1E1109';
         ctx.beginPath();
-        ctx.arc(ex - 3.5, eyeY - 3, 3.2, 0, Math.PI * 2);
+        ctx.ellipse(ex, eyeY + 1, 13.5, 9.5, side * -0.08, 0, Math.PI * 2);
         ctx.fill();
+
+        // 上まぶたが少し被さるカピバラ特有の眠たげライン
+        ctx.strokeStyle = '#3B2314';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(ex - 15, eyeY - 4);
+        ctx.quadraticCurveTo(ex, eyeY - 9, ex + 15, eyeY - 4);
+        ctx.stroke();
+
+        // 潤んだ瞳の自然なキャッチライト
+        ctx.fillStyle = expr === 'sparkle' ? '#FFFFFF' : 'rgba(255, 250, 242, 0.85)';
+        ctx.beginPath();
+        ctx.arc(ex - 3.5, eyeY - 2, expr === 'sparkle' ? 4.2 : 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        if (expr === 'sparkle') {
+          ctx.beginPath();
+          ctx.arc(ex + 4.5, eyeY + 3, 2.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
       });
+
+      if (expr === 'pout') {
+        ctx.strokeStyle = '#2B180D';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(leftX - 16, eyeY - 11);
+        ctx.lineTo(leftX + 12, eyeY - 16);
+        ctx.moveTo(rightX + 16, eyeY - 11);
+        ctx.lineTo(rightX - 12, eyeY - 16);
+        ctx.stroke();
+      }
     }
 
-    // 5. 鼻の穴（左右ちょこんと）
-    ctx.fillStyle = '#2B160B';
+    // 本物のカピバラの鼻の穴（横にやや開いたハの字スリット）
+    ctx.fillStyle = '#1C0F08';
     ctx.beginPath();
-    ctx.ellipse(cx - 17, snoutY - 8, 6, 4.5, -0.25, 0, Math.PI * 2);
-    ctx.ellipse(cx + 17, snoutY - 8, 6, 4.5, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(cx - 21, snoutY - 8, 8.5, 5.2, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(cx + 21, snoutY - 8, 8.5, 5.2, 0.35, 0, Math.PI * 2);
     ctx.fill();
 
-    // 6. 口（表情連動）
-    ctx.strokeStyle = '#2B160B';
-    ctx.lineWidth = 5.5;
+    // 縦に割れた特徴的な上唇（人中）と口元
+    ctx.strokeStyle = '#21120A';
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(cx, snoutY - 2);
-    ctx.lineTo(cx, snoutY + 14);
+    ctx.lineTo(cx, snoutY + 18);
     ctx.stroke();
 
     if (expr === 'munch') {
-      // もぐもぐ開いたお口
-      ctx.fillStyle = '#D96D68';
+      ctx.fillStyle = '#B85A56';
       ctx.beginPath();
-      ctx.ellipse(cx, snoutY + 23, 12, 9, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, snoutY + 25, 11, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     } else if (expr === 'pout') {
-      // むすっとへの字
       ctx.beginPath();
-      ctx.moveTo(cx - 16, snoutY + 24);
-      ctx.quadraticCurveTo(cx, snoutY + 13, cx + 16, snoutY + 24);
-      ctx.stroke();
-    } else if (expr === 'happy' || expr === 'sparkle') {
-      // にっこりω口
-      ctx.beginPath();
-      ctx.moveTo(cx - 20, snoutY + 14);
-      ctx.quadraticCurveTo(cx - 10, snoutY + 27, cx, snoutY + 15);
-      ctx.quadraticCurveTo(cx + 10, snoutY + 27, cx + 20, snoutY + 14);
+      ctx.moveTo(cx - 18, snoutY + 26);
+      ctx.quadraticCurveTo(cx, snoutY + 16, cx + 18, snoutY + 26);
       ctx.stroke();
     } else {
-      // ほっこり緩やかなY字口
       ctx.beginPath();
-      ctx.moveTo(cx - 16, snoutY + 19);
-      ctx.quadraticCurveTo(cx, snoutY + 12, cx + 16, snoutY + 19);
+      ctx.moveTo(cx - 22, snoutY + 21);
+      ctx.quadraticCurveTo(cx - 10, snoutY + 24, cx, snoutY + 17);
+      ctx.quadraticCurveTo(cx + 10, snoutY + 24, cx + 22, snoutY + 21);
       ctx.stroke();
     }
 
     this.texture.needsUpdate = true;
-  }
-
-  _drawArcEye(ctx, x, y, r, start, end) {
-    ctx.beginPath();
-    ctx.arc(x, y, r, start, end);
-    ctx.stroke();
   }
 
   dispose() {
