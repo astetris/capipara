@@ -1,23 +1,23 @@
 import * as THREE from 'three';
-import { GAME_META } from './core/config.js?v=1.4.0';
-import { getStageLabel, store } from './core/state.js?v=1.4.0';
-import { sound } from './core/sound.js?v=1.4.0';
-import { createRendererAndScene } from './graphics/scene.js?v=1.4.0';
-import { CameraRig } from './graphics/camera.js?v=1.4.0';
-import { LightingRig } from './graphics/lighting.js?v=1.4.0';
-import { EffectsManager } from './graphics/effects.js?v=1.4.0';
-import { HomeWorld } from './world/homeScene.js?v=1.4.0';
-import { CafeWorld } from './world/cafeScene.js?v=1.4.0';
-import { ParkWorld } from './world/parkScene.js?v=1.4.0';
+import { GAME_META } from './core/config.js?v=1.5.0';
+import { getStageLabel, store } from './core/state.js?v=1.5.0';
+import { sound } from './core/sound.js?v=1.5.0';
+import { createRendererAndScene } from './graphics/scene.js?v=1.5.0';
+import { CameraRig } from './graphics/camera.js?v=1.5.0';
+import { LightingRig } from './graphics/lighting.js?v=1.5.0';
+import { EffectsManager } from './graphics/effects.js?v=1.5.0';
+import { HomeWorld } from './world/homeScene.js?v=1.5.0';
+import { CafeWorld } from './world/cafeScene.js?v=1.5.0';
+import { ParkWorld } from './world/parkScene.js?v=1.5.0';
 import {
   explorePark,
   petCapybara,
   tickRealTimeCare,
   toggleBath,
   toggleSleep,
-} from './gameplay/care.js?v=1.4.0';
-import { cafeSim } from './gameplay/cafeSim.js?v=1.4.0';
-import { SnackTossGame } from './gameplay/snackGame.js?v=1.4.0';
+} from './gameplay/care.js?v=1.5.0';
+import { cafeSim } from './gameplay/cafeSim.js?v=1.5.0';
+import { SnackTossGame } from './gameplay/snackGame.js?v=1.5.0';
 import {
   getCurrentUser,
   initAuth,
@@ -26,12 +26,12 @@ import {
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
-} from './firebase/auth.js?v=1.4.0';
-import { getFirebaseContext } from './firebase/client.js?v=1.4.0';
-import { presenceManager } from './firebase/presence.js?v=1.4.0';
-import { syncManager } from './firebase/sync.js?v=1.4.0';
-import { initModalChrome, openModal, showToast } from './ui/modal.js?v=1.4.0';
-import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=1.4.0';
+} from './firebase/auth.js?v=1.5.0';
+import { getFirebaseContext } from './firebase/client.js?v=1.5.0';
+import { presenceManager } from './firebase/presence.js?v=1.5.0';
+import { syncManager } from './firebase/sync.js?v=1.5.0';
+import { initModalChrome, openModal, showToast } from './ui/modal.js?v=1.5.0';
+import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=1.5.0';
 import {
   openAccountModal,
   openCapyDetailModal,
@@ -43,13 +43,13 @@ import {
   openShopModal,
   openUpgradeModal,
   openVisitCafesModal,
-} from './ui/modalsUI.js?v=1.4.0';
-import { openMiniGameHub } from './ui/miniGamesUI.js?v=1.4.0';
-import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=1.4.0';
-import { initPhotoMode } from './ui/photoMode.js?v=1.4.0';
-import { checkAppUpdate } from './ui/updateModal.js?v=1.4.0';
-import { bindInstallButtons } from './ui/pwaInstall.js?v=1.4.0';
-import { initAdminDashboard } from './admin/adminUI.js?v=1.4.0';
+} from './ui/modalsUI.js?v=1.5.0';
+import { openMiniGameHub } from './ui/miniGamesUI.js?v=1.5.0';
+import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=1.5.0';
+import { initPhotoMode } from './ui/photoMode.js?v=1.5.0';
+import { checkAppUpdate } from './ui/updateModal.js?v=1.5.0';
+import { bindInstallButtons } from './ui/pwaInstall.js?v=1.5.0';
+import { initAdminDashboard } from './admin/adminUI.js?v=1.5.0';
 
 
 function withTimeout(promise, ms, fallback = null) {
@@ -89,6 +89,11 @@ async function bootstrap() {
 
   registerServiceWorker();
   initModalChrome();
+  sound.onTrackChange = (title) => {
+    if (store.getState().settings.bgmEnabled !== false) {
+      showToast(`♪ BGM: ${title}`, 2400);
+    }
+  };
   initAnnouncementClose();
   bindInstallButtons();
 
@@ -137,6 +142,7 @@ async function bootstrap() {
 
       const snap = updateClockHUD(state.settings.timeOverride);
       lightingRig.updateByTime(snap.decimalHour, true);
+      sound.setBgmTimePhase(snap.phase);
     }
 
     homeWorld.syncState(state);
@@ -582,7 +588,7 @@ async function bootstrap() {
       s.settings.bgmEnabled = next;
     });
     syncAudioButtons();
-    showToast(next ? '癒やし系BGM ON 🎵' : 'BGM OFF');
+    showToast(next ? `🎵 BGM ON: ${sound.getCurrentTrackTitle()}` : 'BGM OFF');
   });
 
   soundBtn?.addEventListener('click', () => {
@@ -617,6 +623,7 @@ async function bootstrap() {
       onTimeOverrideChange: (val) => {
         const snap = updateClockHUD(val);
         lightingRig.updateByTime(snap.decimalHour, true);
+      sound.setBgmTimePhase(snap.phase);
       },
       onOpenAdmin: () => adminDash.open(),
     });
@@ -646,6 +653,7 @@ async function bootstrap() {
     applyActiveScene(state, true);
     const snap = updateClockHUD(state.settings.timeOverride);
     lightingRig.updateByTime(snap.decimalHour, true);
+      sound.setBgmTimePhase(snap.phase);
     renderHUD(state);
     syncAudioButtons();
 
@@ -755,6 +763,7 @@ async function bootstrap() {
       }
       const snap = updateClockHUD(store.getState().settings.timeOverride);
       lightingRig.updateByTime(snap.decimalHour);
+      sound.setBgmTimePhase(snap.phase);
     }
 
     renderer.render(scene, cameraRig.camera);

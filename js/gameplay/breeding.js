@@ -1,6 +1,6 @@
-import { GAME_BALANCE } from '../core/config.js?v=1.4.0';
-import { clamp, createCapybara, store } from '../core/state.js?v=1.4.0';
-import { COAT_VARIETIES, PERSONALITIES, getCatalogItem } from '../world/catalogData.js?v=1.4.0';
+import { GAME_BALANCE } from '../core/config.js?v=1.5.0';
+import { clamp, createCapybara, store } from '../core/state.js?v=1.5.0';
+import { COAT_VARIETIES, PERSONALITIES, getCatalogItem } from '../world/catalogData.js?v=1.5.0';
 
 export const BREED_FEE = 300;
 export const BREED_COOLDOWN_MS = 5 * 60 * 1000; // 5分クールダウン（遊びやすく調整）

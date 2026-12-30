@@ -1,5 +1,5 @@
-import { GAME_META } from '../core/config.js?v=1.4.0';
-import { escHtml, openModal } from './modal.js?v=1.4.0';
+import { GAME_META } from '../core/config.js?v=1.5.0';
+import { escHtml, openModal } from './modal.js?v=1.5.0';
 
 export async function checkAppUpdate() {
   try {
