@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.7.1',
+  version: '1.7.2',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v1.7.0公開！ゆるかわ・もちもち3Dカピバラへ大リニューアル🍊✨ ころころ動いて超癒やされます！',
+  announcement: 'v1.7.2公開！角丸ゆるかわ体型＆ぷりぷり揺れるしっぽ＆お顔かわいくリニューアル🍊✨',
   maintenanceMode: false,
 };
