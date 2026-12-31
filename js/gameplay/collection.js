@@ -1,10 +1,10 @@
-import { store } from '../core/state.js?v=1.8.1';
+import { store } from '../core/state.js?v=1.8.2';
 import {
   ACHIEVEMENTS,
   COAT_VARIETIES,
   FOOD_CATALOG,
   GUEST_PROFILES,
-} from '../world/catalogData.js?v=1.8.1';
+} from '../world/catalogData.js?v=1.8.2';
 
 export function getAchievementStatuses(state = store.getState()) {
   const claimedSet = new Set(state.collection.claimedAchievements || []);
