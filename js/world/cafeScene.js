@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.6.0';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.6.1';
 import {
   buildCafeCounter,
   buildCafeTable,
   buildFurniture,
   buildGuestMesh,
   clayMat,
-} from '../graphics/itemBuilders.js?v=1.6.0';
-import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=1.6.0';
+} from '../graphics/itemBuilders.js?v=1.6.1';
+import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=1.6.1';
 
 // 最大6テーブル（12席）分の座標定義
 
@@ -423,35 +423,27 @@ export class CafeWorld {
       }
     }
 
-    // REALISTIC_CALM_AI_V13: カフェでも落ち着いて座ったりゆっくり接客巡回
+    // LIVELY_AI_V16: カフェフロアを愛想よく巡回＆たまにぴょんと挨拶
     for (const entry of this.staffActors.values()) {
       const a = entry.actor;
       entry.wanderTimer -= dt;
       if (entry.wanderTimer <= 0) {
         const r = Math.random();
-        if (r < 0.5) {
-          a.setPosture(Math.random() < 0.6 ? 'sit' : 'stand');
-          entry.wanderTimer = 10 + Math.random() * 12;
-        } else if (r < 0.72) {
-          a.setPosture('lie');
-          entry.wanderTimer = 14 + Math.random() * 14;
+        if (r < 0.62) {
+          const tx = (Math.random() - 0.5) * 4.0;
+          const tz = -0.9 + Math.random() * 3.8;
+          a.setMoveTarget(tx, tz, 0.82 + Math.random() * 0.25);
+          entry.wanderTimer = 3.2 + Math.random() * 2.8;
+        } else if (r < 0.82) {
+          a.setPosture('stand');
+          a.triggerHop(0.15);
+          entry.wanderTimer = 2.6 + Math.random() * 2.2;
         } else {
-          const tx = (Math.random() - 0.5) * 3.8;
-          const tz = -0.8 + Math.random() * 3.6;
-          a.setMoveTarget(tx, tz, 0.46);
-          entry.wanderTimer = 10 + Math.random() * 10;
+          a.setPosture('sit');
+          entry.wanderTimer = 4.0 + Math.random() * 3.0;
         }
       }
       a.update(dt);
-    }
-
-    // お客さんの吹き出しふんわり揺れ
-    let idx = 0;
-    for (const node of this.guestNodes.values()) {
-      if (node.bubbleObj?.sprite) {
-        node.bubbleObj.sprite.position.y = 2.02 + Math.sin(this.time * 3.2 + idx) * 0.08;
-      }
-      idx++;
     }
   }
 }

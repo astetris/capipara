@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.6.0';
-import { clayMat } from '../graphics/itemBuilders.js?v=1.6.0';
-import { COAT_VARIETIES, getCatalogItem } from './catalogData.js?v=1.6.0';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.6.1';
+import { clayMat } from '../graphics/itemBuilders.js?v=1.6.1';
+import { COAT_VARIETIES, getCatalogItem } from './catalogData.js?v=1.6.1';
 
 export class ParkWorld {
   constructor(parentScene, lightingRig, effects) {
@@ -379,24 +379,25 @@ export class ParkWorld {
       bf.rightWing.rotation.z = -flap;
     }
 
-    // REALISTIC_CALM_AI_V13: 公園では草をはみながらのんびり散策（ミニゲーム時のみ俊敏ダッシュ）
+    // LIVELY_AI_V16: ネモフィラの丘を元気に駆け回り、花畑で草はみ＆ジャンプ！
     for (const entry of this.actors.values()) {
       const a = entry.actor;
       if (!lockWander) {
         entry.wanderTimer -= dt;
         if (entry.wanderTimer <= 0) {
           const r = Math.random();
-          if (r < 0.35) {
-            a.setPosture('graze'); // 青い花畑の草をもぐもぐ
-            entry.wanderTimer = 8 + Math.random() * 9;
-          } else if (r < 0.68) {
-            a.setPosture(Math.random() < 0.5 ? 'sit' : 'stand');
-            entry.wanderTimer = 10 + Math.random() * 12;
-          } else {
+          if (r < 0.64) {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 0.8 + Math.random() * 4.4;
-            a.setMoveTarget(Math.cos(ang) * rad, Math.sin(ang) * rad, 0.55);
-            entry.wanderTimer = 10 + Math.random() * 9;
+            const rad = 0.6 + Math.random() * 4.8;
+            a.setMoveTarget(Math.cos(ang) * rad, Math.sin(ang) * rad, 0.95 + Math.random() * 0.35);
+            if (Math.random() < 0.3) a.triggerHop(0.18);
+            entry.wanderTimer = 3.0 + Math.random() * 2.8;
+          } else if (r < 0.86) {
+            a.setPosture('graze');
+            entry.wanderTimer = 3.2 + Math.random() * 2.6;
+          } else {
+            a.setPosture('sit');
+            entry.wanderTimer = 3.8 + Math.random() * 2.8;
           }
         }
       }

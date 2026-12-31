@@ -1,23 +1,23 @@
 import * as THREE from 'three';
-import { GAME_META } from './core/config.js?v=1.6.0';
-import { getStageLabel, store } from './core/state.js?v=1.6.0';
-import { sound } from './core/sound.js?v=1.6.0';
-import { createRendererAndScene } from './graphics/scene.js?v=1.6.0';
-import { CameraRig } from './graphics/camera.js?v=1.6.0';
-import { LightingRig } from './graphics/lighting.js?v=1.6.0';
-import { EffectsManager } from './graphics/effects.js?v=1.6.0';
-import { HomeWorld } from './world/homeScene.js?v=1.6.0';
-import { CafeWorld } from './world/cafeScene.js?v=1.6.0';
-import { ParkWorld } from './world/parkScene.js?v=1.6.0';
+import { GAME_META } from './core/config.js?v=1.6.1';
+import { getStageLabel, store } from './core/state.js?v=1.6.1';
+import { sound } from './core/sound.js?v=1.6.1';
+import { createRendererAndScene } from './graphics/scene.js?v=1.6.1';
+import { CameraRig } from './graphics/camera.js?v=1.6.1';
+import { LightingRig } from './graphics/lighting.js?v=1.6.1';
+import { EffectsManager } from './graphics/effects.js?v=1.6.1';
+import { HomeWorld } from './world/homeScene.js?v=1.6.1';
+import { CafeWorld } from './world/cafeScene.js?v=1.6.1';
+import { ParkWorld } from './world/parkScene.js?v=1.6.1';
 import {
   explorePark,
   petCapybara,
   tickRealTimeCare,
   toggleBath,
   toggleSleep,
-} from './gameplay/care.js?v=1.6.0';
-import { cafeSim } from './gameplay/cafeSim.js?v=1.6.0';
-import { SnackTossGame } from './gameplay/snackGame.js?v=1.6.0';
+} from './gameplay/care.js?v=1.6.1';
+import { cafeSim } from './gameplay/cafeSim.js?v=1.6.1';
+import { SnackTossGame } from './gameplay/snackGame.js?v=1.6.1';
 import {
   getCurrentUser,
   initAuth,
@@ -26,12 +26,12 @@ import {
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
-} from './firebase/auth.js?v=1.6.0';
-import { getFirebaseContext } from './firebase/client.js?v=1.6.0';
-import { presenceManager } from './firebase/presence.js?v=1.6.0';
-import { syncManager } from './firebase/sync.js?v=1.6.0';
-import { initModalChrome, openModal, showToast } from './ui/modal.js?v=1.6.0';
-import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=1.6.0';
+} from './firebase/auth.js?v=1.6.1';
+import { getFirebaseContext } from './firebase/client.js?v=1.6.1';
+import { presenceManager } from './firebase/presence.js?v=1.6.1';
+import { syncManager } from './firebase/sync.js?v=1.6.1';
+import { initModalChrome, openModal, showToast } from './ui/modal.js?v=1.6.1';
+import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=1.6.1';
 import {
   openAccountModal,
   openCapyDetailModal,
@@ -43,13 +43,13 @@ import {
   openShopModal,
   openUpgradeModal,
   openVisitCafesModal,
-} from './ui/modalsUI.js?v=1.6.0';
-import { openMiniGameHub } from './ui/miniGamesUI.js?v=1.6.0';
-import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=1.6.0';
-import { initPhotoMode } from './ui/photoMode.js?v=1.6.0';
-import { checkAppUpdate } from './ui/updateModal.js?v=1.6.0';
-import { bindInstallButtons } from './ui/pwaInstall.js?v=1.6.0';
-import { initAdminDashboard } from './admin/adminUI.js?v=1.6.0';
+} from './ui/modalsUI.js?v=1.6.1';
+import { openMiniGameHub } from './ui/miniGamesUI.js?v=1.6.1';
+import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=1.6.1';
+import { initPhotoMode } from './ui/photoMode.js?v=1.6.1';
+import { checkAppUpdate } from './ui/updateModal.js?v=1.6.1';
+import { bindInstallButtons } from './ui/pwaInstall.js?v=1.6.1';
+import { initAdminDashboard } from './admin/adminUI.js?v=1.6.1';
 
 
 function withTimeout(promise, ms, fallback = null) {
@@ -309,7 +309,28 @@ async function bootstrap() {
         : homeWorld;
 
     const hits = raycaster.intersectObjects(activeWorld.getPickableMeshes(), false);
-    if (!hits.length) return;
+    if (!hits.length) {
+      // TAP_GROUND_CALL_V161: 地面をタップすると選択中のカピバラがそこまで走ってくる！
+      if (state.activeScene === 'home' || state.activeScene === 'park') {
+        const pt = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(groundPlane, pt)) {
+          const lim = state.activeScene === 'park' ? 5.2 : 3.4;
+          if (Math.hypot(pt.x, pt.z) <= lim) {
+            const sel = store.getSelectedCapy();
+            const actor = sel
+              ? (state.activeScene === 'park' ? parkWorld.getActor(sel.id) : homeWorld.getActor(sel.id))
+              : null;
+            if (actor && !actor.inBath && !actor.sleeping) {
+              actor.setMoveTarget(pt.x, pt.z, 1.12);
+              actor.triggerHop?.(0.14);
+              effects.spawnBurst('sparkle', new THREE.Vector3(pt.x, 0.25, pt.z), 4);
+              sound.playPop();
+            }
+          }
+        }
+      }
+      return;
+    }
 
     const hitObj = hits[0].object;
     if (hitObj.userData.guestUid) {
