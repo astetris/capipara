@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.7.2',
+  version: '1.7.3',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v1.7.2公開！角丸ゆるかわ体型＆ぷりぷり揺れるしっぽ＆お顔かわいくリニューアル🍊✨',
+  announcement: 'v1.7.3公開！カピバラらしさ＆ゆるかわ両立の独立ヘッド造形＋首傾げモーション実装🍊✨',
   maintenanceMode: false,
 };
