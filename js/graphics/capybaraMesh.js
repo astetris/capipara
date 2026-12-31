@@ -1114,9 +1114,12 @@ export class CapybaraActor {
     const restBackL = -0.36;
     const restBackA = 0.16;
 
+    this.selectRing.position.y = bathing ? 0.675 : 0.024;
+
     if (bathing) {
-      const bathFloatY = 0.04 - (sc - 0.78) * 0.40;
-      this.rig.position.y = bathFloatY + Math.sin(this.time * 1.2) * 0.02;
+      const bathFloatY = 0.68 - 0.50 * sc;
+      const targetBathY = bathFloatY + Math.sin(this.time * 1.25) * 0.022;
+      this.rig.position.y += (targetBathY - this.rig.position.y) * Math.min(1, dt * 8);
       this.pelvisGroup.rotation.set(0, 0, Math.sin(this.time * 0.75) * 0.022);
       spineMidPitch = -0.04;
       chestPitch = -0.04;

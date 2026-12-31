@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.9.1',
+  version: '1.9.2',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v1.9.1公開！カピバラが自分から温泉にちゃぽんと入る自律入浴＆温泉タップ入浴に対応♨️🍊',
+  announcement: 'v1.9.2公開！温泉へのジャンプ入浴を完全修正＆「🪑 座る」ボタンを追加しました♨️🍊',
   maintenanceMode: false,
 };

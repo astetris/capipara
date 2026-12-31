@@ -1,23 +1,23 @@
 import * as THREE from 'three';
-import { GAME_META } from './core/config.js?v=1.9.1';
-import { getStageLabel, store } from './core/state.js?v=1.9.1';
-import { sound } from './core/sound.js?v=1.9.1';
-import { createRendererAndScene } from './graphics/scene.js?v=1.9.1';
-import { CameraRig } from './graphics/camera.js?v=1.9.1';
-import { LightingRig } from './graphics/lighting.js?v=1.9.1';
-import { EffectsManager } from './graphics/effects.js?v=1.9.1';
-import { HomeWorld } from './world/homeScene.js?v=1.9.1';
-import { CafeWorld } from './world/cafeScene.js?v=1.9.1';
-import { ParkWorld } from './world/parkScene.js?v=1.9.1';
+import { GAME_META } from './core/config.js?v=1.9.2';
+import { getStageLabel, store } from './core/state.js?v=1.9.2';
+import { sound } from './core/sound.js?v=1.9.2';
+import { createRendererAndScene } from './graphics/scene.js?v=1.9.2';
+import { CameraRig } from './graphics/camera.js?v=1.9.2';
+import { LightingRig } from './graphics/lighting.js?v=1.9.2';
+import { EffectsManager } from './graphics/effects.js?v=1.9.2';
+import { HomeWorld } from './world/homeScene.js?v=1.9.2';
+import { CafeWorld } from './world/cafeScene.js?v=1.9.2';
+import { ParkWorld } from './world/parkScene.js?v=1.9.2';
 import {
   explorePark,
   petCapybara,
   tickRealTimeCare,
   toggleBath,
   toggleSleep,
-} from './gameplay/care.js?v=1.9.1';
-import { cafeSim } from './gameplay/cafeSim.js?v=1.9.1';
-import { SnackTossGame } from './gameplay/snackGame.js?v=1.9.1';
+} from './gameplay/care.js?v=1.9.2';
+import { cafeSim } from './gameplay/cafeSim.js?v=1.9.2';
+import { SnackTossGame } from './gameplay/snackGame.js?v=1.9.2';
 import {
   getCurrentUser,
   initAuth,
@@ -26,12 +26,12 @@ import {
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
-} from './firebase/auth.js?v=1.9.1';
-import { getFirebaseContext } from './firebase/client.js?v=1.9.1';
-import { presenceManager } from './firebase/presence.js?v=1.9.1';
-import { syncManager } from './firebase/sync.js?v=1.9.1';
-import { initModalChrome, openModal, showToast } from './ui/modal.js?v=1.9.1';
-import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=1.9.1';
+} from './firebase/auth.js?v=1.9.2';
+import { getFirebaseContext } from './firebase/client.js?v=1.9.2';
+import { presenceManager } from './firebase/presence.js?v=1.9.2';
+import { syncManager } from './firebase/sync.js?v=1.9.2';
+import { initModalChrome, openModal, showToast } from './ui/modal.js?v=1.9.2';
+import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=1.9.2';
 import {
   openAccountModal,
   openCapyDetailModal,
@@ -43,13 +43,13 @@ import {
   openShopModal,
   openUpgradeModal,
   openVisitCafesModal,
-} from './ui/modalsUI.js?v=1.9.1';
-import { openMiniGameHub } from './ui/miniGamesUI.js?v=1.9.1';
-import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=1.9.1';
-import { initPhotoMode } from './ui/photoMode.js?v=1.9.1';
-import { checkAppUpdate } from './ui/updateModal.js?v=1.9.1';
-import { bindInstallButtons } from './ui/pwaInstall.js?v=1.9.1';
-import { initAdminDashboard } from './admin/adminUI.js?v=1.9.1';
+} from './ui/modalsUI.js?v=1.9.2';
+import { openMiniGameHub } from './ui/miniGamesUI.js?v=1.9.2';
+import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=1.9.2';
+import { initPhotoMode } from './ui/photoMode.js?v=1.9.2';
+import { checkAppUpdate } from './ui/updateModal.js?v=1.9.2';
+import { bindInstallButtons } from './ui/pwaInstall.js?v=1.9.2';
+import { initAdminDashboard } from './admin/adminUI.js?v=1.9.2';
 
 
 function withTimeout(promise, ms, fallback = null) {
@@ -106,6 +106,7 @@ async function bootstrap() {
   window.__capiparaSound = sound;
   const lightingRig = new LightingRig(scene);
   const effects = new EffectsManager(scene);
+  window.__capiparaEffects = effects;
 
   const homeWorld = new HomeWorld(scene, lightingRig, effects);
   const cafeWorld = new CafeWorld(scene, lightingRig, effects);

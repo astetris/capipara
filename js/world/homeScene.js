@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.9.1';
-import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=1.9.1';
-import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=1.9.1';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.9.2';
+import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=1.9.2';
+import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=1.9.2';
 
 
 function createHomeSignTexture() {
@@ -330,14 +330,15 @@ export class HomeWorld {
       }
     }
 
-    // AUTOBATH_AI_V191: 温泉への気まぐれ自律入浴・混浴・ピョコン着水・湯上がりブルブル身震いAI
+    // AUTOBATH_AI_V192: 温泉ジャンプイン確実化・高弧飛び込み・水面うっとり入浴・湯上がりブルブルAI
     const bathPos = FURNITURE_SLOTS?.bath?.pos || null;
-    const hasBathFurniture = !!bathPos && (!this.furnitureMeshes || !!this.furnitureMeshes.bath || true);
+    const hasBathFurniture = !!bathPos;
+    const wanderLocked = lockWander === true;
 
     const countBathUsers = () => {
       let n = 0;
       for (const e of this.actors.values()) {
-        if (e.actor.inBath || e.actor.autoBath || e.bathState === 'heading' || e.bathState === 'entering') n++;
+        if (e.actor.inBath || e.actor.autoBath || e.bathState === 'heading' || e.bathState === 'entering' || e.bathState === 'soaking') n++;
       }
       return n;
     };
@@ -347,14 +348,13 @@ export class HomeWorld {
         actor.root.position.z - bathPos.z,
         actor.root.position.x - bathPos.x
       );
-      // 温泉の縁の少し外側（ここからピョコンと飛び込む／ここへ上がる）
       const rim = {
-        x: bathPos.x + Math.cos(angFromBath) * 1.68,
-        z: bathPos.z + Math.sin(angFromBath) * 1.68,
+        x: bathPos.x + Math.cos(angFromBath) * 1.72,
+        z: bathPos.z + Math.sin(angFromBath) * 1.72,
       };
-      // 浴槽内のくつろぎスポット（複数匹でも重ならないようにずらす）
-      const innerAng = slotIndex === 0 ? angFromBath + 0.4 : angFromBath + Math.PI;
-      const innerRad = slotIndex === 0 ? 0.24 : 0.42;
+      // 1匹目は湯船のど真ん中、2匹目は隣に並んで混浴！
+      const innerAng = slotIndex === 0 ? angFromBath + 0.3 : angFromBath + Math.PI;
+      const innerRad = slotIndex === 0 ? 0.08 : 0.48;
       const spot = {
         x: bathPos.x + Math.cos(innerAng) * innerRad,
         z: bathPos.z + Math.sin(innerAng) * innerRad,
@@ -365,10 +365,11 @@ export class HomeWorld {
     for (const entry of this.actors.values()) {
       const a = entry.actor;
 
-      // 手動の「ゆず湯」ボタンで入浴中・または睡眠中なら自律入浴ステートを解除して優先
+      // 手動「ゆず湯」ボタン入浴中または睡眠中は自律入浴ステートを譲る
       if (a.inBath || a.sleeping) {
         if (entry.bathState) {
           entry.bathState = null;
+          entry.bathForced = false;
           a.autoBath = false;
           a.bathCancelRequested = false;
           a.root.position.y = 0;
@@ -377,45 +378,58 @@ export class HomeWorld {
         continue;
       }
 
-      if (!lockWander && hasBathFurniture && entry.bathState) {
+      // 温泉タップ(bathForced)または通常時に自律入浴ステートマシンを実行
+      if ((!wanderLocked || entry.bathForced) && hasBathFurniture && entry.bathState) {
         if (entry.bathState === 'heading') {
-          entry.bathTimer = (entry.bathTimer ?? 7.0) - dt;
+          entry.bathTimer = (entry.bathTimer ?? 6.0) - dt;
           const rim = entry.bathRim;
+          const distCenter = Math.hypot(a.root.position.x - bathPos.x, a.root.position.z - bathPos.z);
           const distRim = Math.hypot(a.root.position.x - rim.x, a.root.position.z - rim.z);
-          if (distRim < 0.34 || !a.hasTarget || entry.bathTimer <= 0) {
-            // 温泉の縁へ到着！ピョコンと飛び込むフェーズへ
+
+          // 桶の縁の近く(中心から2.18以内)に着いたら即座に飛び込む！
+          if (distCenter <= 2.18 || distRim <= 0.58 || !a.hasTarget || entry.bathTimer <= 0) {
             entry.bathState = 'entering';
             entry.bathJumpT = 0;
             entry.bathStart = { x: a.root.position.x, z: a.root.position.z };
             a.hasTarget = false;
-            a.setPosture('stand', true);
             a.manualPostureTimer = 0;
+            a.posture = 'stand';
             window.__capiparaSound?.playPop?.();
           }
         } else if (entry.bathState === 'entering') {
-          entry.bathJumpT += dt * 2.1;
+          entry.bathJumpT += dt * 1.85;
           const t = Math.min(1, entry.bathJumpT);
           const sp = entry.bathSpot;
           const st = entry.bathStart;
           a.root.position.x = st.x + (sp.x - st.x) * t;
           a.root.position.z = st.z + (sp.z - st.z) * t;
-          a.root.position.y = Math.sin(t * Math.PI) * 0.68;
-          // 湯船の中心方向を向いて飛び込む
+          // ヒノキ風呂の縁(y=0.89)を余裕で飛び越える高いジャンプ軌道！
+          a.root.position.y = Math.sin(t * Math.PI) * 1.15;
           a.root.rotation.y = Math.atan2(sp.x - st.x, sp.z - st.z);
 
           if (t >= 1) {
             a.root.position.set(sp.x, 0, sp.z);
             a.autoBath = true;
             a.bathCancelRequested = false;
-            a.triggerSquish(0.18);
+            a.triggerSquish(0.20);
             window.__capiparaSound?.playSplash?.();
+            window.__capiparaEffects?.spawnBurst?.('sparkle', new THREE.Vector3(sp.x, 0.85, sp.z), 6);
             entry.bathState = 'soaking';
-            entry.bathTimer = 14.0 + Math.random() * 12.0; // 14〜26秒じっくり温まる
+            entry.bathTimer = 18.0 + Math.random() * 14.0;
+            entry.bathHeartTimer = 2.8;
           }
         } else if (entry.bathState === 'soaking') {
+          // 湯船の中央にしっかりキープ（他処理からの位置上書きを完全防止）
+          a.root.position.set(entry.bathSpot.x, 0, entry.bathSpot.z);
+          a.autoBath = true;
           entry.bathTimer -= dt;
+          entry.bathHeartTimer = (entry.bathHeartTimer ?? 3.0) - dt;
+          if (entry.bathHeartTimer <= 0) {
+            entry.bathHeartTimer = 3.6 + Math.random() * 2.4;
+            window.__capiparaEffects?.spawnBurst?.('heart', new THREE.Vector3(entry.bathSpot.x, 1.05, entry.bathSpot.z), 2);
+          }
+
           if (a.bathCancelRequested || entry.bathTimer <= 0) {
-            // 湯上がり！ピョコンと外へ飛び出す
             entry.bathState = 'exiting';
             entry.bathJumpT = 0;
             entry.bathStart = { x: a.root.position.x, z: a.root.position.z };
@@ -424,19 +438,20 @@ export class HomeWorld {
             window.__capiparaSound?.playSplash?.();
           }
         } else if (entry.bathState === 'exiting') {
-          entry.bathJumpT += dt * 2.1;
+          entry.bathJumpT += dt * 1.9;
           const t = Math.min(1, entry.bathJumpT);
           const rm = entry.bathRim;
           const st = entry.bathStart;
           a.root.position.x = st.x + (rm.x - st.x) * t;
           a.root.position.z = st.z + (rm.z - st.z) * t;
-          a.root.position.y = Math.sin(t * Math.PI) * 0.65;
+          a.root.position.y = Math.sin(t * Math.PI) * 1.05;
           a.root.rotation.y = Math.atan2(rm.x - st.x, rm.z - st.z);
 
           if (t >= 1) {
             a.root.position.set(rm.x, 0, rm.z);
             entry.bathState = null;
-            a.triggerShake(); // 湯上がりのブルブル身震い！
+            entry.bathForced = false;
+            a.triggerShake();
             if (a.pendingMoveAfterBath) {
               const pm = a.pendingMoveAfterBath;
               a.pendingMoveAfterBath = null;
@@ -451,19 +466,19 @@ export class HomeWorld {
         continue;
       }
 
-      if (!lockWander) {
+      if (!wanderLocked) {
         entry.wanderTimer -= dt;
         if (entry.wanderTimer <= 0) {
           const roll = Math.random();
-          if (hasBathFurniture && roll < 0.24 && countBathUsers() < 2) {
-            // 自分からトコトコ温泉に入りに行く！
+          if (hasBathFurniture && roll < 0.28 && countBathUsers() < 2) {
             const { rim, spot } = pickBathPoints(a, countBathUsers());
             entry.bathRim = rim;
             entry.bathSpot = spot;
             entry.bathState = 'heading';
-            entry.bathTimer = 7.5;
-            a.setMoveTarget(rim.x, rim.z, 0.86, true);
-          } else if (roll < 0.60) {
+            entry.bathForced = false;
+            entry.bathTimer = 6.5;
+            a.setMoveTarget(rim.x, rim.z, 0.90, true);
+          } else if (roll < 0.62) {
             let tx = 0;
             let tz = 0;
             for (let tries = 0; tries < 8; tries++) {
@@ -473,15 +488,15 @@ export class HomeWorld {
               tz = Math.sin(ang) * rad;
               const distBath = Math.hypot(tx - FURNITURE_SLOTS.bath.pos.x, tz - FURNITURE_SLOTS.bath.pos.z);
               const distLounge = Math.hypot(tx - FURNITURE_SLOTS.lounge.pos.x, tz - FURNITURE_SLOTS.lounge.pos.z);
-              if (distBath > 1.8 && distLounge > 1.55) break;
+              if (distBath > 1.85 && distLounge > 1.55) break;
             }
             const spd = 0.78 + Math.random() * 0.32;
             a.setMoveTarget(tx, tz, spd);
             entry.wanderTimer = 3.6 + Math.random() * 3.0;
-          } else if (roll < 0.76) {
+          } else if (roll < 0.77) {
             a.setPosture('sit');
             entry.wanderTimer = 5.5 + Math.random() * 4.0;
-          } else if (roll < 0.85) {
+          } else if (roll < 0.86) {
             a.setPosture('stretch');
             entry.wanderTimer = 3.6 + Math.random() * 2.2;
           } else if (roll < 0.93) {
@@ -511,25 +526,39 @@ export class HomeWorld {
     }
     let others = 0;
     for (const [id, e] of this.actors.entries()) {
-      if (id !== capyId && (e.actor.inBath || e.actor.autoBath || e.bathState === 'heading' || e.bathState === 'entering')) {
+      if (id !== capyId && (e.actor.inBath || e.actor.autoBath || e.bathState === 'heading' || e.bathState === 'entering' || e.bathState === 'soaking')) {
         others++;
       }
     }
     const ang = Math.atan2(a.root.position.z - bathPos.z, a.root.position.x - bathPos.x);
     entry.bathRim = {
-      x: bathPos.x + Math.cos(ang) * 1.68,
-      z: bathPos.z + Math.sin(ang) * 1.68,
+      x: bathPos.x + Math.cos(ang) * 1.72,
+      z: bathPos.z + Math.sin(ang) * 1.72,
     };
-    const innerAng = others === 0 ? ang + 0.35 : ang + Math.PI;
-    const innerRad = others === 0 ? 0.22 : 0.42;
+    const innerAng = others === 0 ? ang + 0.3 : ang + Math.PI;
+    const innerRad = others === 0 ? 0.08 : 0.48;
     entry.bathSpot = {
       x: bathPos.x + Math.cos(innerAng) * innerRad,
       z: bathPos.z + Math.sin(innerAng) * innerRad,
     };
-    entry.bathState = 'heading';
-    entry.bathTimer = 7.5;
+    entry.bathForced = true;
     a.pendingMoveAfterBath = null;
-    a.setMoveTarget(entry.bathRim.x, entry.bathRim.z, 1.08, true);
+
+    const distCenter = Math.hypot(a.root.position.x - bathPos.x, a.root.position.z - bathPos.z);
+    if (distCenter <= 2.25) {
+      // すでに縁の近くにいるなら即座にピョコンと飛び込む！
+      entry.bathState = 'entering';
+      entry.bathJumpT = 0;
+      entry.bathStart = { x: a.root.position.x, z: a.root.position.z };
+      a.hasTarget = false;
+      a.manualPostureTimer = 0;
+      a.posture = 'stand';
+      window.__capiparaSound?.playPop?.();
+    } else {
+      entry.bathState = 'heading';
+      entry.bathTimer = 6.5;
+      a.setMoveTarget(entry.bathRim.x, entry.bathRim.z, 1.15, true);
+    }
     return 'heading';
   }
 }

@@ -1,5 +1,5 @@
-import { GAME_META } from '../core/config.js?v=1.9.1';
-import { openModal, showToast } from './modal.js?v=1.9.1';
+import { GAME_META } from '../core/config.js?v=1.9.2';
+import { openModal, showToast } from './modal.js?v=1.9.2';
 
 let deferredPrompt = null;
 const stateListeners = new Set();
