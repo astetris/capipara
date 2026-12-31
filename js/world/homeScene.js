@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.8.2';
-import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=1.8.2';
-import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=1.8.2';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.9.0';
+import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=1.9.0';
+import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=1.9.0';
 
 
 function createHomeSignTexture() {
@@ -330,15 +330,14 @@ export class HomeWorld {
       }
     }
 
-    // LIVELY_AI_V16: よく歩き回り、たまに跳ねたり草をはんだり伏せたりする生き生きAI
+    // LIVELY_AI_V16: 散歩・草はみ・お座り・香箱伏せ・のび〜を自然に織り交ぜるAI
     for (const entry of this.actors.values()) {
       const a = entry.actor;
       if (!lockWander && !a.inBath && !a.sleeping) {
         entry.wanderTimer -= dt;
         if (entry.wanderTimer <= 0) {
           const roll = Math.random();
-          if (roll < 0.56) {
-            // しっかり距離をとってトコトコお散歩！
+          if (roll < 0.48) {
             let tx = 0;
             let tz = 0;
             for (let tries = 0; tries < 8; tries++) {
@@ -350,23 +349,25 @@ export class HomeWorld {
               const distLounge = Math.hypot(tx - FURNITURE_SLOTS.lounge.pos.x, tz - FURNITURE_SLOTS.lounge.pos.z);
               if (distBath > 1.8 && distLounge > 1.55) break;
             }
-            const spd = 0.78 + Math.random() * 0.35;
+            const spd = 0.78 + Math.random() * 0.32;
             a.setMoveTarget(tx, tz, spd);
-            if (Math.random() < 0.25) a.triggerHop(0.14);
-            entry.wanderTimer = 3.2 + Math.random() * 3.0;
-          } else if (roll < 0.76) {
-            // 下を向いてもぐもぐ＆クンクン
+            entry.wanderTimer = 3.6 + Math.random() * 3.0;
+          } else if (roll < 0.68) {
+            // ちょこんとお座り！
+            a.setPosture('sit');
+            entry.wanderTimer = 5.5 + Math.random() * 4.0;
+          } else if (roll < 0.80) {
+            // ぐーっと気持ちよくのび〜！
+            a.setPosture('stretch');
+            entry.wanderTimer = 3.6 + Math.random() * 2.2;
+          } else if (roll < 0.91) {
+            // 下を向いてもぐもぐ
             a.setPosture('graze');
-            entry.wanderTimer = 3.2 + Math.random() * 2.8;
-          } else if (roll < 0.88) {
-            // ごきげんぴょん！＆周囲キョロキョロ
-            a.setPosture('stand');
-            a.triggerHop(0.18);
-            entry.wanderTimer = 2.4 + Math.random() * 2.2;
+            entry.wanderTimer = 3.4 + Math.random() * 2.8;
           } else {
-            // たまにはぺたんと休憩
-            a.setPosture(Math.random() < 0.5 ? 'sit' : 'lie');
-            entry.wanderTimer = 4.5 + Math.random() * 3.5;
+            // 香箱伏せでまったり
+            a.setPosture('lie');
+            entry.wanderTimer = 5.5 + Math.random() * 4.0;
           }
         }
       }

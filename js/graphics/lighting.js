@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getLightingPalette } from '../core/clock.js?v=1.8.2';
+import { getLightingPalette } from '../core/clock.js?v=1.9.0';
 
 export class LightingRig {
   constructor(scene) {

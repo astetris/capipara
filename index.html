@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/main.css?v=1.8.2" />
-  <link rel="stylesheet" href="./css/admin.css?v=1.8.2" />
+  <link rel="stylesheet" href="./css/main.css?v=1.9.0" />
+  <link rel="stylesheet" href="./css/admin.css?v=1.9.0" />
   <script type="importmap">
     {
       "imports": {
@@ -37,7 +37,7 @@
       <div class="progress-track">
         <div class="progress-fill" id="loading-bar" style="width: 15%"></div>
       </div>
-      <div class="version-pill" id="loading-version">v1.8.2</div>
+      <div class="version-pill" id="loading-version">v1.9.0</div>
     </div>
   </div>
 
@@ -72,7 +72,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="title-version-label">カピバラのパラダイス v1.8.2</span>
+        <span id="title-version-label">カピバラのパラダイス v1.9.0</span>
         <button id="btn-title-admin" class="text-link">管理者入口</button>
       </div>
     </div>
@@ -183,7 +183,8 @@
       <div class="capy-shift-row">
         <span id="capy-location-badge" class="location-badge home">🏠 おうち待機</span>
         <div class="capy-shift-right">
-          <button id="btn-quick-sleep" class="mini-pill-btn" title="お昼寝ON/OFF">💤 お昼寝</button>
+          <button id="btn-quick-sit" class="mini-pill-btn" title="お座り・伏せ・のび〜切替">🪑 座る</button>
+          <button id="btn-quick-sleep" class="mini-pill-btn" title="お昼寝ON/OFF">💤 寝る</button>
           <span id="save-indicator" class="save-indicator">☁️ 保存済</span>
         </div>
       </div>
@@ -318,7 +319,7 @@
               await Promise.all(rs.map((r) => r.unregister()));
             }
           } catch (e) {}
-          location.replace(location.pathname + '?v=1.8.2&r=' + Date.now());
+          location.replace(location.pathname + '?v=1.9.0&r=' + Date.now());
         };
         card.appendChild(btn);
       }
@@ -343,7 +344,7 @@
       }
     }, 5000);
 
-    import('./js/main.js?v=1.8.2').catch((err) => {
+    import('./js/main.js?v=1.9.0').catch((err) => {
       console.error('[Module Import Error]', err);
       showBootError('読込エラー: ' + (err?.message || String(err)));
     });

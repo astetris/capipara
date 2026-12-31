@@ -1,5 +1,5 @@
-import { ADMIN_CONFIG, GAME_META } from '../core/config.js?v=1.8.2';
-import { getFirebaseContext, initFirebase, isCloudMode, translateAuthError } from './client.js?v=1.8.2';
+import { ADMIN_CONFIG, GAME_META } from '../core/config.js?v=1.9.0';
+import { getFirebaseContext, initFirebase, isCloudMode, translateAuthError } from './client.js?v=1.9.0';
 
 const LS_ACCOUNTS = `${GAME_META.storagePrefix}local_accounts`;
 const LS_ACTIVE_UID = `${GAME_META.storagePrefix}active_uid`;

@@ -1,8 +1,8 @@
 export const PHASE_TRACK_INFO = {
-  dawn:   { file: './assets/bgm/bgm_morning.mp3', title: '🌅 あさ露のゆず畑' },
-  day:    { file: './assets/bgm/bgm_day.mp3',     title: '☀️ ぽかぽかカピバラ日和' },
-  sunset: { file: './assets/bgm/bgm_sunset.mp3',  title: '🌇 夕焼け湯けむり珈琲店' },
-  night:  { file: './assets/bgm/bgm_night.mp3',   title: '🌙 星降るゆず湯の子守唄' },
+  dawn:   { file: './assets/bgm/bgm_morning.mp3?v=1.9.0', title: '🌅 あさ露のゆず畑' },
+  day:    { file: './assets/bgm/bgm_day.mp3?v=1.9.0',     title: '☀️ ぽかぽかカピバラ日和' },
+  sunset: { file: './assets/bgm/bgm_sunset.mp3?v=1.9.0',  title: '🌇 夕焼け湯けむり珈琲店' },
+  night:  { file: './assets/bgm/bgm_night.mp3?v=1.9.0',   title: '🌙 星降るゆず湯の子守唄' },
 };
 
 class SoundEngine {
