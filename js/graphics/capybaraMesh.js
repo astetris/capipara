@@ -4,6 +4,11 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+function smoothstep(e0, e1, x) {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 function gauss(x, mu, sigma) {
   const d = (x - mu) / sigma;
   return Math.exp(-0.5 * d * d);
@@ -21,215 +26,508 @@ function seededRand(seed) {
 }
 
 // ==========================================
-// 1. 極点ゼロ「クアッドスフィア3Dスカルプト」エンジン
-//    鼻の前面に放射状シワが出ない＆本物のカピバラの骨格・頬・上唇を彫刻！
+// 1. カピバラ全身一体プロファイル（お尻 -0.68 〜 鼻先 +0.90 + 前後ドームキャップ）
+//    首のくびれ・段差ゼロで、どっしり樽ボディから太い首〜長い四角丸マズルへ滑らかに繋がる
 // ==========================================
+const CAPY_STATIONS = [
+  { z: -0.68, cy: 0.51, rx: 0.27,  ry: 0.23,  box: 0.16, trap: 0.05, topFlat: 0.06, botFlat: 0.08 }, // お尻丸み
+  { z: -0.52, cy: 0.55, rx: 0.365, ry: 0.30,  box: 0.20, trap: 0.06, topFlat: 0.10, botFlat: 0.14 }, // 後ろ腰
+  { z: -0.26, cy: 0.57, rx: 0.395, ry: 0.315, box: 0.24, trap: 0.06, topFlat: 0.12, botFlat: 0.16 }, // どっしり胴体
+  { z:  0.02, cy: 0.57, rx: 0.38,  ry: 0.305, box: 0.24, trap: 0.06, topFlat: 0.12, botFlat: 0.15 }, // お腹中央
+  { z:  0.22, cy: 0.60, rx: 0.34,  ry: 0.285, box: 0.24, trap: 0.08, topFlat: 0.12, botFlat: 0.12 }, // 胸・肩
+  { z:  0.38, cy: 0.67, rx: 0.285, ry: 0.255, box: 0.26, trap: 0.10, topFlat: 0.16, botFlat: 0.08 }, // 太いシームレス首
+  { z:  0.52, cy: 0.76, rx: 0.26,  ry: 0.235, box: 0.32, trap: 0.14, topFlat: 0.24, botFlat: 0.10 }, // 後頭・頬
+  { z:  0.66, cy: 0.78, rx: 0.248, ry: 0.222, box: 0.38, trap: 0.17, topFlat: 0.28, botFlat: 0.12 }, // 目・頬ライン
+  { z:  0.80, cy: 0.775, rx: 0.212, ry: 0.20,  box: 0.44, trap: 0.17, topFlat: 0.26, botFlat: 0.16 }, // 長い鼻先
+  { z:  0.90, cy: 0.765, rx: 0.178, ry: 0.175, box: 0.46, trap: 0.14, topFlat: 0.22, botFlat: 0.18 }, // 鼻前面フチ
+];
+
+function evalProfile(z) {
+  if (z <= CAPY_STATIONS[0].z) return CAPY_STATIONS[0];
+  const last = CAPY_STATIONS[CAPY_STATIONS.length - 1];
+  if (z >= last.z) return last;
+
+  for (let i = 0; i < CAPY_STATIONS.length - 1; i++) {
+    const a = CAPY_STATIONS[i];
+    const b = CAPY_STATIONS[i + 1];
+    if (z >= a.z && z <= b.z) {
+      const raw = (z - a.z) / Math.max(1e-6, b.z - a.z);
+      // 滑らか補間（コサイン風スムース）で断面変化の折れをゼロに
+      const t = raw * raw * (3 - 2 * raw);
+      return {
+        z,
+        cy:      a.cy      + (b.cy      - a.cy)      * t,
+        rx:      a.rx      + (b.rx      - a.rx)      * t,
+        ry:      a.ry      + (b.ry      - a.ry)      * t,
+        box:     a.box     + (b.box     - a.box)     * t,
+        trap:    a.trap    + (b.trap    - a.trap)    * t,
+        topFlat: a.topFlat + (b.topFlat - a.topFlat) * t,
+        botFlat: a.botFlat + (b.botFlat - a.botFlat) * t,
+      };
+    }
+  }
+  return last;
+}
 
 /**
- * カピバラの頭蓋骨・頬・眼窩・ぷっくり上唇パッドの3D彫刻関数
- * 入力: 単位球上の方向 (ux, uy, uz)
+ * 単位立方体座標 (bx, by, bz ∈ [-0.5, 0.5]) → シームレス全身カピバラ座標 (x, y, z)
+ * ・側面は滑らかな長尺チューブ
+ * ・鼻前面(bz=+0.5)＆お尻後面(bz=-0.5)は楕円グリッドのドーム（極点シワ完全ゼロ！）
  */
-function sculptCapyHeadPoint(ux, uy, uz) {
-  // 前後：後ろ(-0.26)〜長い鼻先(+0.58)
-  let z = uz >= 0 ? uz * 0.58 : uz * 0.26;
-  // 鼻の先端は角ばらせず、丸みのあるふっくら面にする
-  if (uz > 0.65) {
-    const frontFactor = (uz - 0.65) / 0.35;
-    z += 0.032 * frontFactor * (1.0 - 0.35 * uy * uy) * (1.0 - 0.30 * ux * ux);
+function mapCubeToCapyBody(bx, by, bz) {
+  const dx = bx * 2; // [-1, 1]
+  const dy = by * 2; // [-1, 1]
+  const dz = bz * 2; // [-1, 1]
+
+  // 楕円ディスクマッピング（側面境界と100%一致）
+  const sx = dx * Math.sqrt(Math.max(0, 1 - 0.5 * dy * dy));
+  const sy = dy * Math.sqrt(Math.max(0, 1 - 0.5 * dx * dx));
+  const r = Math.min(1, Math.hypot(sx, sy));
+
+  const zMin = CAPY_STATIONS[0].z; // -0.68
+  const zMax = CAPY_STATIONS[CAPY_STATIONS.length - 1].z; // +0.90
+  let zBase = zMin + (dz * 0.5 + 0.5) * (zMax - zMin);
+  let z = zBase;
+
+  // 鼻前面のふんわりドーム (+0.90 → +0.98) & お尻の丸みドーム (-0.68 → -0.79)
+  const dome = Math.sqrt(Math.max(0, 1 - r * r));
+  if (dz > 0.999) {
+    z = zMax + 0.082 * dome;
+  } else if (dz < -0.999) {
+    z = zMin - 0.115 * dome;
   }
 
-  const t = clamp((z + 0.26) / 0.86, 0.0, 1.0); // 0=後頭, 0.45=目・頬, 1.0=鼻先
+  const sl = evalProfile(zBase);
+  const p = 1 - sl.box * 0.34;
+  let lx = 0;
+  let ly = 0;
 
-  // 横幅：頬がふっくら広く、鼻先はややスリムで柔らかい丸み
-  const baseHalfW = 0.258 * (1.0 - 0.28 * Math.pow(Math.max(0, t - 0.34) / 0.66, 1.35));
-  // カピバラらしい「上（鼻筋）がやや細く、下（頬・上唇）がふっくら広い」台形かまぼこ断面！
-  const trapezoidTaper = 1.0 - 0.19 * uy;
+  if (r > 1e-5) {
+    const ca = sx / r;
+    const sa = sy / r;
+    lx = Math.sign(ca) * Math.pow(Math.abs(ca), p) * sl.rx * r;
+    ly = Math.sign(sa) * Math.pow(Math.abs(sa), p) * sl.ry * r;
+
+    // 頭上・背中のやさしいフラット感
+    if (ly > 0 && sl.topFlat > 0) {
+      const th = sl.ry * (1 - sl.topFlat) * r;
+      if (ly > th) ly = th + (ly - th) * 0.38;
+    }
+    if (ly < 0 && sl.botFlat > 0) {
+      const th = -sl.ry * (1 - sl.botFlat) * r;
+      if (ly < th) ly = th + (ly - th) * 0.42;
+    }
+    // 上をわずかに細く、頬〜下唇側をふっくらさせるカピバラ断面
+    const ny = clamp(ly / Math.max(0.01, sl.ry), -1, 1);
+    lx *= (1 - sl.trap * ny);
+  }
+
+  // 微細スカルプト：頬のやさしい丸み＆眼窩の控えめなくぼみ＆鼻先の上唇パッド
+  let x = lx;
+  let y = sl.cy + ly;
+
   // 頬（咬筋）の愛らしいふくらみ
-  const cheekBulge = 0.038 * gauss(t, 0.40, 0.20) * gauss(uy, -0.26, 0.42);
-  // 目のくぼみ（眼窩：目が飛び出さず自然に収まる）
-  const eyeSocket = 0.015 * gauss(t, 0.50, 0.13) * gauss(uy, 0.36, 0.22) * clamp((Math.abs(ux) - 0.45) / 0.5, 0, 1);
+  const cheekZone = gauss(z, 0.57, 0.11) * gauss(dy, -0.25, 0.48) * clamp((Math.abs(dx) - 0.4) / 0.6, 0, 1);
+  x += Math.sign(x) * 0.024 * cheekZone;
 
-  let x = ux * (baseHalfW * trapezoidTaper + cheekBulge - eyeSocket);
+  // 眼窩のほんのりくぼみ（目が飛び出さず自然に収まる）
+  const eyeSocket = gauss(z, 0.66, 0.065) * gauss(dy, 0.42, 0.25) * clamp((Math.abs(dx) - 0.5) / 0.5, 0, 1);
+  x -= Math.sign(x) * 0.012 * eyeSocket;
 
-  // 高さ：頭頂は優しく平らめ、鼻先に向かってごく自然に低く＆丸い上唇へ
-  const baseHalfH = 0.236 * (1.0 - 0.16 * Math.pow(Math.max(0, t - 0.42) / 0.58, 1.3));
-  const centerY = 0.018 - 0.036 * t;
-  let ly = uy * baseHalfH;
-
-  // 頭頂を箱っぽくならない程度にごく優しくなだらかに（ゆずが安定して乗る！）
-  if (uy > 0.52) {
-    const flatT = (uy - 0.52) / 0.48;
-    ly -= 0.028 * flatT * flatT * (0.4 + 0.6 * gauss(t, 0.52, 0.35));
-  }
-
-  // 顎の下ライン（後ろの喉は深く、鼻先のすぐ下は少し締まって下顎へつながる）
-  if (uy < -0.40 && t > 0.72) {
-    const chinT = (t - 0.72) / 0.28;
-    ly += 0.028 * chinT * ((-uy - 0.40) / 0.60);
-  }
-
-  let y = centerY + ly;
-
-  // 眉のわずかな丸み（目の上の穏やかなカピバラ骨格）
-  y += 0.010 * gauss(t, 0.48, 0.14) * gauss(uy, 0.65, 0.25) * gauss(Math.abs(ux), 0.52, 0.26);
-
-  // ★ カピバラ最大の顔の特徴：鼻先下部の「左右ぷっくり上唇パッド」＆中央の浅い人中溝！
-  if (uz > 0.60 && uy < 0.22) {
-    const padZone = clamp((uz - 0.60) / 0.36, 0, 1);
-    const padHeight = gauss(uy, -0.14, 0.26);
-    const leftRightPad = gauss(Math.abs(ux), 0.28, 0.20);
-    const centerGroove = gauss(ux, 0.0, 0.09);
-
-    z += padZone * padHeight * (0.030 * leftRightPad - 0.014 * centerGroove);
-    x += Math.sign(ux) * padZone * padHeight * 0.014 * leftRightPad;
-    y -= padZone * padHeight * 0.008 * leftRightPad;
-  }
-
-  // 鼻の上端（鼻先のてっぺん）をごく柔らかく丸く前に
-  if (uz > 0.72 && uy > 0.18) {
-    const noseBridge = clamp((uz - 0.72) / 0.28, 0, 1) * gauss(uy, 0.42, 0.26) * gauss(ux, 0.0, 0.38);
-    z += 0.014 * noseBridge;
+  // 鼻前面のぷっくり上唇パッド＆中央の人中溝（やりすぎない上品な立体感）
+  if (dz > 0.999 && dy < 0.28) {
+    const padH = gauss(dy, -0.14, 0.30);
+    const lrPad = gauss(Math.abs(dx), 0.36, 0.26);
+    const groove = gauss(dx, 0.0, 0.11);
+    z += padH * (0.018 * lrPad - 0.010 * groove);
   }
 
   return new THREE.Vector3(x, y, z);
 }
 
 /**
- * 頭部表面の厳密位置＆外向き法線を算出（目・鼻・口・ヒゲ・アクセを1mmの狂いなく密着）
+ * 頭部表面の厳密位置＆外向き法線を算出（目・耳・鼻孔・口を1mmのズレなく配置）
  */
-function sampleHeadSurface(ux, uy, uz, offset = 0.0) {
-  const dir = new THREE.Vector3(ux, uy, uz).normalize();
-  const p = sculptCapyHeadPoint(dir.x, dir.y, dir.z);
+function sampleSideSurfaceAt(z, theta, offset = 0.0) {
+  const zMin = CAPY_STATIONS[0].z;
+  const zMax = CAPY_STATIONS[CAPY_STATIONS.length - 1].z;
+  const bz = ((z - zMin) / (zMax - zMin) - 0.5);
+  // 角度 theta に対応する立方体側面の (bx, by)
+  const ca = Math.cos(theta);
+  const sa = Math.sin(theta);
+  const invMax = 0.5 / Math.max(Math.abs(ca), Math.abs(sa), 1e-5);
+  const bx = ca * invMax;
+  const by = sa * invMax;
 
-  const up = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
-  const t1 = new THREE.Vector3().crossVectors(up, dir).normalize();
-  const t2 = new THREE.Vector3().crossVectors(dir, t1).normalize();
-  const eps = 0.015;
+  const p = mapCubeToCapyBody(bx, by, bz);
 
-  const d1 = dir.clone().addScaledVector(t1, eps).normalize();
-  const d1m = dir.clone().addScaledVector(t1, -eps).normalize();
-  const d2 = dir.clone().addScaledVector(t2, eps).normalize();
-  const d2m = dir.clone().addScaledVector(t2, -eps).normalize();
+  // 接線から正確な外向き法線を算出
+  const epsT = 0.015;
+  const c1 = Math.cos(theta + epsT), s1 = Math.sin(theta + epsT);
+  const m1 = 0.5 / Math.max(Math.abs(c1), Math.abs(s1), 1e-5);
+  const c2 = Math.cos(theta - epsT), s2 = Math.sin(theta - epsT);
+  const m2 = 0.5 / Math.max(Math.abs(c2), Math.abs(s2), 1e-5);
+  const dT = mapCubeToCapyBody(c1 * m1, s1 * m1, bz).sub(mapCubeToCapyBody(c2 * m2, s2 * m2, bz));
+  const dZ = mapCubeToCapyBody(bx, by, clamp(bz + 0.008, -0.499, 0.499))
+    .sub(mapCubeToCapyBody(bx, by, clamp(bz - 0.008, -0.499, 0.499)));
 
-  const p1 = sculptCapyHeadPoint(d1.x, d1.y, d1.z).sub(sculptCapyHeadPoint(d1m.x, d1m.y, d1m.z));
-  const p2 = sculptCapyHeadPoint(d2.x, d2.y, d2.z).sub(sculptCapyHeadPoint(d2m.x, d2m.y, d2m.z));
-  const normal = new THREE.Vector3().crossVectors(p1, p2).normalize();
-  if (normal.dot(dir) < 0) normal.negate();
+  const normal = new THREE.Vector3().crossVectors(dT, dZ).normalize();
+  const sl = evalProfile(z);
+  const outward = new THREE.Vector3(p.x, p.y - sl.cy, 0);
+  if (normal.dot(outward) < 0) normal.negate();
 
-  return {
-    pos: p.clone().addScaledVector(normal, offset),
-    normal,
-  };
+  return { pos: p.clone().addScaledVector(normal, offset), normal };
+}
+
+function sampleFrontNoseSurface(dx, dy, offset = 0.0) {
+  const bx = dx * 0.5;
+  const by = dy * 0.5;
+  const p = mapCubeToCapyBody(bx, by, 0.5);
+  const eps = 0.012;
+  const dX = mapCubeToCapyBody(clamp(bx + eps, -0.5, 0.5), by, 0.5)
+    .sub(mapCubeToCapyBody(clamp(bx - eps, -0.5, 0.5), by, 0.5));
+  const dY = mapCubeToCapyBody(bx, clamp(by + eps, -0.5, 0.5), 0.5)
+    .sub(mapCubeToCapyBody(bx, clamp(by - eps, -0.5, 0.5), 0.5));
+  const normal = new THREE.Vector3().crossVectors(dX, dY).normalize();
+  if (normal.z < 0) normal.negate();
+  return { pos: p.clone().addScaledVector(normal, offset), normal };
 }
 
 /**
- * クアッドスフィア（極点ゼロ）を生成してスカルプト関数＋頂点カラー関数を適用
+ * 同一座標の頂点法線を平均化して6面境界のシェーディング継ぎ目を100%消す
  */
-function createSculptedQuadSphere(segs, sculptFn, colorFn) {
-  const geo = new THREE.BoxGeometry(1, 1, 1, segs, segs, segs);
+function computeWeldedSmoothNormals(geo) {
+  geo.computeVertexNormals();
   const pos = geo.attributes.position;
+  const norm = geo.attributes.normal;
+  const acc = new Map();
+
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) * 5000)}_${Math.round(pos.getY(i) * 5000)}_${Math.round(pos.getZ(i) * 5000)}`;
+    let v = acc.get(key);
+    if (!v) {
+      v = [0, 0, 0];
+      acc.set(key, v);
+    }
+    v[0] += norm.getX(i);
+    v[1] += norm.getY(i);
+    v[2] += norm.getZ(i);
+  }
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) * 5000)}_${Math.round(pos.getY(i) * 5000)}_${Math.round(pos.getZ(i) * 5000)}`;
+    const v = acc.get(key);
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    norm.setXYZ(i, v[0] / len, v[1] / len, v[2] / len);
+  }
+  norm.needsUpdate = true;
+}
+
+// 6本ボーンのZアンカー位置（headBone=5 は z>=0.48 で完全100%剛体 → 目・耳・鼻・ゆずが絶対ズレない！）
+const SPINE_BONE_Z = [-0.28, -0.06, 0.16, 0.30, 0.40, 0.48];
+
+function buildSeamlessBodyGeometry() {
+  const geo = new THREE.BoxGeometry(1, 1, 1, 16, 16, 46);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
   const count = pos.count;
+
+  const skinIndices = new Uint16Array(count * 4);
+  const skinWeights = new Float32Array(count * 4);
   const colors = new Float32Array(count * 3);
-  const tmpColor = new THREE.Color();
+  colors.fill(1.0);
 
   for (let i = 0; i < count; i++) {
     const bx = pos.getX(i);
     const by = pos.getY(i);
     const bz = pos.getZ(i);
-    // 立方体→球体への等間隔マッピング（角の歪み最小化）
-    const inv = 1.0 / Math.hypot(bx, by, bz);
-    const ux = bx * inv;
-    const uy = by * inv;
-    const uz = bz * inv;
 
-    const p = sculptFn(ux, uy, uz);
+    const p = mapCubeToCapyBody(bx, by, bz);
     pos.setXYZ(i, p.x, p.y, p.z);
 
-    if (colorFn) {
-      colorFn(p, ux, uy, uz, tmpColor);
-      colors[i * 3] = tmpColor.r;
-      colors[i * 3 + 1] = tmpColor.g;
-      colors[i * 3 + 2] = tmpColor.b;
+    // 毛流れUV：側面・背中・お腹すべて「u＝前後(鼻→お尻)」に統一 → 木目ゼロ＆自然な毛流れ！
+    if (Math.abs(bz) > 0.499) {
+      // 鼻前面＆お尻後面：縦の短いベルベット毛並み（極点シワなし）
+      uv.setXY(i, p.y * 1.55, p.x * 1.55);
+    } else if (Math.abs(by) > 0.499) {
+      // 背中＆お腹：uを前後Zに揃えて側面と完全に毛流れを一致させる
+      uv.setXY(i, p.z * 1.35, p.x * 1.35);
     } else {
-      colors[i * 3] = 1;
-      colors[i * 3 + 1] = 1;
-      colors[i * 3 + 2] = 1;
+      // 左右側面（頬・首・脇腹）：uを前後Zに揃える
+      uv.setXY(i, p.z * 1.35, p.y * 1.35);
+    }
+
+    // 6本ボーンへの滑らかなスキンウェイト計算
+    const z = p.z;
+    let bA = 0;
+    let bB = 0;
+    let wA = 1;
+    let wB = 0;
+
+    if (z <= SPINE_BONE_Z[0]) {
+      bA = 0; wA = 1;
+    } else if (z >= SPINE_BONE_Z[5]) {
+      bA = 5; wA = 1;
+    } else {
+      for (let k = 0; k < 5; k++) {
+        if (z >= SPINE_BONE_Z[k] && z <= SPINE_BONE_Z[k + 1]) {
+          const t = smoothstep(SPINE_BONE_Z[k], SPINE_BONE_Z[k + 1], z);
+          bA = k;
+          bB = k + 1;
+          wA = 1 - t;
+          wB = t;
+          break;
+        }
+      }
+    }
+
+    skinIndices[i * 4]     = bA;
+    skinIndices[i * 4 + 1] = bB;
+    skinIndices[i * 4 + 2] = 0;
+    skinIndices[i * 4 + 3] = 0;
+    skinWeights[i * 4]     = wA;
+    skinWeights[i * 4 + 1] = wB;
+    skinWeights[i * 4 + 2] = 0;
+    skinWeights[i * 4 + 3] = 0;
+  }
+
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  computeWeldedSmoothNormals(geo);
+  return geo;
+}
+
+/**
+ * 3D位置に応じた本物のカピバラ毛色グラデーションを頂点カラーに書き込み（全9毛色対応）
+ */
+function paintBodyCoatColors(geo, coatInfo) {
+  const pos = geo.attributes.position;
+  const col = geo.attributes.color;
+  const bodyCol = new THREE.Color(coatInfo?.bodyHex || '#B58050');
+  const bellyCol = new THREE.Color(coatInfo?.bellyHex || '#DFC09B');
+  const snoutCol = new THREE.Color(coatInfo?.snoutHex || '#5C3C26');
+  const backCol = bodyCol.clone().multiplyScalar(0.82);
+  const cheekCol = bodyCol.clone().lerp(bellyCol, 0.32);
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const sl = evalProfile(clamp(z, -0.68, 0.90));
+    const ny = clamp((y - sl.cy) / Math.max(0.05, sl.ry), -1, 1);
+
+    tmp.copy(bodyCol);
+    // 背中側をほんのり濃く、お腹・喉下をやわらかく明るく
+    if (ny > 0.15) {
+      tmp.lerp(backCol, clamp((ny - 0.15) / 0.85, 0, 1) * 0.58);
+    } else if (ny < -0.10) {
+      const bellyTarget = z > 0.42 ? cheekCol : bellyCol;
+      tmp.lerp(bellyTarget, clamp((-ny - 0.10) / 0.85, 0, 1) * 0.78);
+    }
+
+    // 鼻先〜鼻筋にかけて本物のカピバラらしい落ち着いた濃色グラデーション
+    if (z > 0.70) {
+      const sb = clamp((z - 0.70) / 0.27, 0, 1);
+      const topBias = 0.65 + 0.35 * clamp((ny + 0.4) / 1.2, 0, 1);
+      tmp.lerp(snoutCol, Math.pow(sb, 1.35) * topBias * 0.72);
+    }
+
+    // 目の周りにごくうっすら優しい陰影
+    const eyeShade = gauss(z, 0.66, 0.06) * gauss(ny, 0.36, 0.24) * clamp((Math.abs(x) - 0.14) / 0.12, 0, 1);
+    tmp.lerp(snoutCol, eyeShade * 0.22);
+
+    col.setXYZ(i, tmp.r, tmp.g, tmp.b);
+  }
+  col.needsUpdate = true;
+}
+
+// ==========================================
+// 2. つなぎ目ゼロの連続SkinnedMesh脚ビルダー（人形関節ゼロ！）
+//    付け根(y=+0.08)〜太もも〜ひざ〜すね〜足首〜足裏(y=-upperLen-lowerLen-0.055)まで1本の滑らかメッシュ
+// ==========================================
+function buildSeamlessLegGeometry(isFront, upperLen, lowerLen) {
+  const totalDrop = upperLen + lowerLen + 0.055;
+  const rings = 18;
+  const radSegs = 20;
+
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const skinIndices = [];
+  const skinWeights = [];
+  const colors = [];
+
+  for (let r = 0; r <= rings; r++) {
+    const t = r / rings; // 0=上端(胴体内部+0.09) .. 1=足裏(-totalDrop)
+    const y = 0.09 - t * (totalDrop + 0.09);
+
+    // カピバラらしい自然な脚の太さプロファイル（付け根は広く胴体に馴染み、足首でキュッと締まる）
+    let radX, radZ, zShift = 0;
+    if (r === 0) {
+      radX = 0.005; radZ = 0.005;
+    } else if (r === rings) {
+      radX = 0.005; radZ = 0.005; zShift = 0.028;
+    } else if (t < 0.22) {
+      // 付け根のふんわりフレア（胴体と滑らかに溶け込む）
+      const k = t / 0.22;
+      radX = (isFront ? 0.105 : 0.125) * (0.65 + 0.35 * Math.sin(k * Math.PI * 0.5));
+      radZ = (isFront ? 0.115 : 0.145) * (0.65 + 0.35 * Math.sin(k * Math.PI * 0.5));
+    } else if (t < 0.84) {
+      const k = (t - 0.22) / 0.62;
+      radX = (isFront ? 0.092 : 0.108) * (1 - 0.34 * k);
+      radZ = (isFront ? 0.098 : 0.118) * (1 - 0.34 * k);
+    } else {
+      // ぷにっと安定した足首〜足裏
+      const k = (t - 0.84) / 0.16;
+      radX = 0.064 * (1 + 0.10 * Math.sin(k * Math.PI));
+      radZ = 0.072 * (1 + 0.28 * Math.sin(k * Math.PI));
+      zShift = 0.028 * k;
+    }
+
+    // 3ボーン（0:上腕/太もも, 1:前腕/すね, 2:足首）への滑らかなスキンウェイト
+    const kneeY = -upperLen;
+    const ankleY = -(upperLen + lowerLen);
+    let b0 = 0, b1 = 1, w0 = 1, w1 = 0;
+
+    if (y >= kneeY + 0.065) {
+      b0 = 0; w0 = 1;
+    } else if (y >= kneeY - 0.065) {
+      const blend = smoothstep(kneeY + 0.065, kneeY - 0.065, y);
+      b0 = 0; b1 = 1; w0 = 1 - blend; w1 = blend;
+    } else if (y >= ankleY + 0.045) {
+      b0 = 1; w0 = 1;
+    } else {
+      const blend = smoothstep(ankleY + 0.045, ankleY - 0.025, y);
+      b0 = 1; b1 = 2; w0 = 1 - blend; w1 = blend;
+    }
+
+    for (let s = 0; s <= radSegs; s++) {
+      const u = s / radSegs;
+      const ang = u * Math.PI * 2;
+      const vx = Math.cos(ang) * radX;
+      const vz = Math.sin(ang) * radZ + zShift;
+
+      positions.push(vx, y, vz);
+      // 脚の毛流れは上から下へ（u方向）
+      uvs.push(y * 1.45, u * 0.8);
+      skinIndices.push(b0, b1, 0, 0);
+      skinWeights.push(w0, w1, 0, 0);
+      colors.push(1, 1, 1);
     }
   }
 
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const stride = radSegs + 1;
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < radSegs; s++) {
+      const a = r * stride + s;
+      const b = (r + 1) * stride + s;
+      const c = r * stride + (s + 1);
+      const d = (r + 1) * stride + (s + 1);
+      indices.push(a, c, b);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
 }
 
-// 胴体・首のスカルプト関数（どっしり樽ボディ＆下がり尻＆太く滑らかな首）
-function sculptPelvisPoint(ux, uy, uz) {
-  const rx = 0.375 * (1.0 - 0.08 * uy);
-  const ry = 0.345;
-  const rz = uz < 0 ? 0.48 : 0.30;
-  let y = uy * ry;
-  if (uz < -0.2) y -= 0.065 * (-uz - 0.2); // カピバラ特有の丸く下がったお尻
-  if (uy < -0.55) y += 0.03 * (-uy - 0.55); // お腹下の自然な丸み
-  return new THREE.Vector3(ux * rx, y, uz * rz);
-}
+function paintLegCoatColors(geo, coatInfo, upperLen, lowerLen) {
+  const pos = geo.attributes.position;
+  const col = geo.attributes.color;
+  const bodyCol = new THREE.Color(coatInfo?.bodyHex || '#B58050');
+  const snoutCol = new THREE.Color(coatInfo?.snoutHex || '#5C3C26');
+  const pawCol = snoutCol.clone().lerp(new THREE.Color('#28180E'), 0.25);
+  const totalDrop = upperLen + lowerLen + 0.055;
+  const tmp = new THREE.Color();
 
-function sculptSpineMidPoint(ux, uy, uz) {
-  const rx = 0.365 * (1.0 - 0.06 * uy);
-  const ry = 0.335;
-  const rz = 0.24;
-  return new THREE.Vector3(ux * rx, uy * ry + 0.015, uz * rz);
-}
-
-function sculptChestPoint(ux, uy, uz) {
-  const taper = 1.0 - 0.14 * Math.max(0, uz);
-  const rx = 0.345 * taper * (1.0 - 0.06 * uy);
-  const ry = 0.325 * (1.0 - 0.08 * Math.max(0, uz));
-  const rz = uz > 0 ? 0.38 : 0.24;
-  const riseY = 0.045 * Math.max(0, uz);
-  return new THREE.Vector3(ux * rx, uy * ry + 0.015 + riseY, uz * rz);
-}
-
-function sculptNeckPoint(ux, uy, uz) {
-  const rx = 0.245 * (1.0 - 0.08 * uy);
-  const ry = 0.245;
-  const rz = 0.22;
-  const riseY = 0.055 * uz;
-  return new THREE.Vector3(ux * rx, uy * ry + 0.03 + riseY, uz * rz);
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const t = clamp((0.05 - y) / (totalDrop + 0.05), 0, 1);
+    tmp.copy(bodyCol);
+    if (t > 0.35) {
+      tmp.lerp(snoutCol, clamp((t - 0.35) / 0.45, 0, 1) * 0.55);
+    }
+    if (t > 0.78) {
+      tmp.lerp(pawCol, clamp((t - 0.78) / 0.22, 0, 1) * 0.75);
+    }
+    col.setXYZ(i, tmp.r, tmp.g, tmp.b);
+  }
+  col.needsUpdate = true;
 }
 
 // ==========================================
-// 2. 木目感ゼロ・極細繊細マイクロファー＆ノーマルマップ（全毛色共通）
+// 3. v2.2.xで好評だった「豊かでリアルなカピバラ毛並み」テクスチャ＆Sobelノーマルマップ復活＆進化！
+//    （横方向uに流れる42,000本の多層毛並み：アンダーコート＋本毛＋明るい差し毛）
 // ==========================================
-let sharedFineFurPack = null;
-function getFineFurMicroPack() {
-  if (sharedFineFurPack) return sharedFineFurPack;
+let sharedRichFurPack = null;
+function getRichCapyFurPack() {
+  if (sharedRichFurPack) return sharedRichFurPack;
 
-  const S = 512;
+  const W = 1024;
+  const H = 512;
   const c = document.createElement('canvas');
-  c.width = S;
-  c.height = S;
+  c.width = W;
+  c.height = H;
   const ctx = c.getContext('2d');
 
-  // 乗算用の中立ベース（白寄りの柔らかいトーンなので頂点カラーの色を濁らせない！）
-  ctx.fillStyle = '#efefef';
-  ctx.fillRect(0, 0, S, S);
+  // 乗算用ベース（頂点カラーの毛色を鮮やかに活かしつつ、毛束の陰影をしっかり出す！）
+  ctx.fillStyle = '#d6d2cc';
+  ctx.fillRect(0, 0, W, H);
 
-  const rand = seededRand(2026230);
+  const rand = seededRand(2026231);
   ctx.lineCap = 'round';
 
-  // 35,000本の極細・柔らかな毛並み（太い線ゼロ → 木目・合板見えを100%根絶！）
-  for (let i = 0; i < 35000; i++) {
-    const x = rand() * S;
-    const y = rand() * S;
-    const len = 4 + rand() * 10;
-    const dx = (rand() - 0.5) * 1.4;
-    const isLight = rand() > 0.48;
-    const g = isLight ? 238 + Math.floor(rand() * 17) : 200 + Math.floor(rand() * 26);
-    ctx.strokeStyle = `rgba(${g},${g},${g},0.26)`;
-    ctx.lineWidth = 0.65 + rand() * 0.55;
+  // 1層目：深みのあるアンダーコートの毛束陰影（u＝横方向に流れる）
+  for (let i = 0; i < 16000; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const len = 12 + rand() * 22;
+    const dy = (rand() - 0.5) * 3.0;
+    const v = 135 + Math.floor(rand() * 48);
+    ctx.strokeStyle = `rgba(${v},${v - 4},${v - 8},0.30)`;
+    ctx.lineWidth = 1.2 + rand() * 1.4;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + dx, y + len);
+    ctx.lineTo(x + len, y + dy);
+    ctx.stroke();
+  }
+
+  // 2層目：カピバラ特有のハリのある中毛ストローク
+  for (let i = 0; i < 20000; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const len = 9 + rand() * 18;
+    const dy = (rand() - 0.5) * 2.4;
+    const v = 185 + Math.floor(rand() * 45);
+    ctx.strokeStyle = `rgba(${v},${v - 2},${v - 5},0.32)`;
+    ctx.lineWidth = 0.85 + rand() * 0.95;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + len, y + dy);
+    ctx.stroke();
+  }
+
+  // 3層目：光を受けてきらめく明るい差し毛（リアルなフサフサ感の決定打！）
+  for (let i = 0; i < 12000; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const len = 8 + rand() * 15;
+    const dy = (rand() - 0.5) * 2.0;
+    const v = 232 + Math.floor(rand() * 23);
+    ctx.strokeStyle = `rgba(${v},${v},${v - 4},0.34)`;
+    ctx.lineWidth = 0.65 + rand() * 0.7;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + len, y + dy);
     ctx.stroke();
   }
 
@@ -237,33 +535,39 @@ function getFineFurMicroPack() {
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(2.5, 2.5);
   map.anisotropy = 4;
 
-  // 繊細な産毛レベルのSobelノーマルマップ（強すぎない上品な毛流れ凹凸）
-  const src = ctx.getImageData(0, 0, S, S).data;
-  const nc = document.createElement('canvas');
-  nc.width = S;
-  nc.height = S;
-  const nctx = nc.getContext('2d');
-  const nImg = nctx.createImageData(S, S);
-  const nd = nImg.data;
-  const strength = 1.25;
+  // 512x256 へダウンサンプルした上でSobel法線変換（くっきり繊細な毛並み立体凹凸）
+  const NW = 512, NH = 256;
+  const hc = document.createElement('canvas');
+  hc.width = NW;
+  hc.height = NH;
+  const hctx = hc.getContext('2d');
+  hctx.drawImage(c, 0, 0, NW, NH);
+  const src = hctx.getImageData(0, 0, NW, NH).data;
 
-  for (let y = 0; y < S; y++) {
-    const ym = (y - 1 + S) & (S - 1);
-    const yp = (y + 1) & (S - 1);
-    for (let x = 0; x < S; x++) {
-      const xm = (x - 1 + S) & (S - 1);
-      const xp = (x + 1) & (S - 1);
-      const lum = (xx, yy) => src[(yy * S + xx) * 4] / 255.0;
+  const nc = document.createElement('canvas');
+  nc.width = NW;
+  nc.height = NH;
+  const nctx = nc.getContext('2d');
+  const nImg = nctx.createImageData(NW, NH);
+  const nd = nImg.data;
+  const strength = 2.05;
+
+  for (let y = 0; y < NH; y++) {
+    const ym = (y - 1 + NH) % NH;
+    const yp = (y + 1) % NH;
+    for (let x = 0; x < NW; x++) {
+      const xm = (x - 1 + NW) % NW;
+      const xp = (x + 1) % NW;
+      const lum = (xx, yy) => src[(yy * NW + xx) * 4] / 255.0;
       const dx = (lum(xp, ym) + 2 * lum(xp, y) + lum(xp, yp)) - (lum(xm, ym) + 2 * lum(xm, y) + lum(xm, yp));
       const dy = (lum(xm, yp) + 2 * lum(x, yp) + lum(xp, yp)) - (lum(xm, ym) + 2 * lum(x, ym) + lum(xp, ym));
       let nx = -dx * strength;
       let ny = -dy * strength;
       let nz = 1.0;
       const inv = 1.0 / Math.hypot(nx, ny, nz);
-      const idx = (y * S + x) * 4;
+      const idx = (y * NW + x) * 4;
       nd[idx]     = Math.round((nx * inv * 0.5 + 0.5) * 255);
       nd[idx + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
       nd[idx + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
@@ -275,72 +579,12 @@ function getFineFurMicroPack() {
   const normalMap = new THREE.CanvasTexture(nc);
   normalMap.wrapS = THREE.RepeatWrapping;
   normalMap.wrapT = THREE.RepeatWrapping;
-  normalMap.repeat.set(2.5, 2.5);
   normalMap.anisotropy = 4;
 
-  sharedFineFurPack = { map, normalMap };
-  return sharedFineFurPack;
+  sharedRichFurPack = { map, normalMap };
+  return sharedRichFurPack;
 }
 
-// ==========================================
-// 3. 毛色ごとの3D位置グラデーション付きジオメトリキャッシュ（継ぎ目・極点ゼロ！）
-// ==========================================
-const coatGeoCache = new Map();
-function getCapyCoatGeometries(coatInfo) {
-  const key = coatInfo?.id || 'classic';
-  if (coatGeoCache.has(key)) return coatGeoCache.get(key);
-
-  const bodyCol = new THREE.Color(coatInfo?.bodyHex || '#B58456');
-  const bellyCol = new THREE.Color(coatInfo?.bellyHex || '#DEC19C');
-  const snoutCol = new THREE.Color(coatInfo?.snoutHex || '#5C3C26');
-  const backCol = bodyCol.clone().multiplyScalar(0.84);
-  const cheekWarm = bodyCol.clone().lerp(bellyCol, 0.38);
-
-  const bodyColorFn = (p, ux, uy, uz, out) => {
-    out.copy(bodyCol);
-    if (uy > 0.15) {
-      out.lerp(backCol, clamp((uy - 0.15) / 0.85, 0, 1) * 0.65);
-    } else if (uy < -0.10) {
-      out.lerp(bellyCol, clamp((-uy - 0.10) / 0.85, 0, 1) * 0.82);
-    }
-  };
-
-  const headColorFn = (p, ux, uy, uz, out) => {
-    out.copy(bodyCol);
-    // 頭頂・額はほんのり落ち着いた毛色
-    if (uy > 0.25) {
-      out.lerp(backCol, clamp((uy - 0.25) / 0.75, 0, 1) * 0.45);
-    }
-    // 頬＆喉下はやわらかく明るい毛色
-    if (uy < -0.05) {
-      out.lerp(cheekWarm, clamp((-uy - 0.05) / 0.85, 0, 1) * 0.72);
-    }
-    // 鼻先〜鼻筋にかけて本物のカピバラらしいしっとり濃いグラデーション（境界完全シームレス！）
-    const snoutBlend = clamp((p.z - 0.28) / 0.34, 0, 1);
-    const snoutMask = Math.pow(snoutBlend, 1.45) * (0.62 + 0.38 * clamp((uy + 0.4) / 1.1, 0, 1));
-    out.lerp(snoutCol, clamp(snoutMask * 0.78, 0, 0.80));
-
-    // 鼻孔＆上唇のすぐ周りはさらにほんのりベルベット濃色
-    const noseTip = clamp((p.z - 0.48) / 0.14, 0, 1);
-    out.lerp(snoutCol, noseTip * 0.35);
-
-    // 目の周囲にうっすら優しい陰影（目元を引き締めて可愛く）
-    const eyeShadow = gauss(p.z, 0.17, 0.09) * gauss(uy, 0.36, 0.22) * clamp((Math.abs(ux) - 0.50) / 0.45, 0, 1);
-    out.lerp(snoutCol, eyeShadow * 0.24);
-  };
-
-  const pack = {
-    pelvis:   createSculptedQuadSphere(14, sculptPelvisPoint, bodyColorFn),
-    spineMid: createSculptedQuadSphere(12, sculptSpineMidPoint, bodyColorFn),
-    chest:    createSculptedQuadSphere(14, sculptChestPoint, bodyColorFn),
-    neck:     createSculptedQuadSphere(12, sculptNeckPoint, bodyColorFn),
-    head:     createSculptedQuadSphere(20, sculptCapyHeadPoint, headColorFn),
-  };
-  coatGeoCache.set(key, pack);
-  return pack;
-}
-
-// 潤みダークブラウン眼球テクスチャ
 let sharedEyeIrisTex = null;
 function getEyeIrisTexture() {
   if (sharedEyeIrisTex) return sharedEyeIrisTex;
@@ -357,8 +601,7 @@ function getEyeIrisTexture() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, S, S);
 
-  // 優しいうるみキャッチライト
-  ctx.fillStyle = 'rgba(255, 253, 248, 0.92)';
+  ctx.fillStyle = 'rgba(255, 253, 248, 0.94)';
   ctx.beginPath();
   ctx.ellipse(S * 0.37, S * 0.38, 12, 8, -0.35, 0, Math.PI * 2);
   ctx.fill();
@@ -373,17 +616,15 @@ function getEyeIrisTexture() {
   return tex;
 }
 
-/**
- * 複数の3D表面点を滑らかに結ぶ極細チューブ（カピバラのY字口ライン用）
- */
 function createSurfaceCurveMesh(points, radius, mat) {
   const curve = new THREE.CatmullRomCurve3(points);
-  const geo = new THREE.TubeGeometry(curve, 18, radius, 8, false);
+  const geo = new THREE.TubeGeometry(curve, 16, radius, 8, false);
   return new THREE.Mesh(geo, mat);
 }
 
-// 頭頂の実高さを彫刻関数から厳密取得（頭上ゆず・帽子が1mmも浮かず乗る）
-const HEAD_CROWN_PT = sculptCapyHeadPoint(0, 1, 0.14);
+// 頭ボーンのバインド位置（ここを基準に耳・目・鼻・口・頭上ゆずをローカル配置）
+const HEAD_BONE_RIG = new THREE.Vector3(0, 0.74, 0.48);
+const HEAD_CROWN_SURFACE = sampleSideSurfaceAt(0.58, Math.PI / 2, 0.0).pos;
 
 export class CapybaraActor {
   constructor(capyData, coatInfo) {
@@ -395,67 +636,48 @@ export class CapybaraActor {
     this.rig = new THREE.Group();
     this.root.add(this.rig);
 
-    const furPack = getFineFurMicroPack();
-    const geos = getCapyCoatGeometries(coatInfo);
-    const sheenCol = new THREE.Color(coatInfo?.bodyHex || '#B58456').lerp(new THREE.Color('#FFF4E2'), 0.55);
+    const furPack = getRichCapyFurPack();
+    const sheenCol = new THREE.Color(coatInfo?.bodyHex || '#B58050').lerp(new THREE.Color('#FFF4E2'), 0.52);
 
-    // 頂点カラー＋繊細マイクロファー＋物理ファー光沢(sheen)で木目感ゼロ＆超リアル毛並み！
+    // 豊かでリアルな毛並みマテリアル（頂点カラー × 多層毛並み × ノーマルマップ × 物理sheen）
     this.furMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       vertexColors: true,
       map: furPack.map,
       normalMap: furPack.normalMap,
-      normalScale: new THREE.Vector2(0.28, 0.28),
+      normalScale: new THREE.Vector2(0.64, 0.64),
       roughness: 0.90,
       metalness: 0.0,
-      sheen: 0.92,
-      sheenRoughness: 0.62,
+      sheen: 0.96,
+      sheenRoughness: 0.60,
       sheenColor: sheenCol,
       envMapIntensity: 0.68,
     });
 
-    this.legUpperMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(coatInfo.bodyHex).lerp(new THREE.Color(coatInfo.snoutHex), 0.14),
-      map: furPack.map,
-      normalMap: furPack.normalMap,
-      normalScale: new THREE.Vector2(0.25, 0.25),
-      roughness: 0.91,
-      sheen: 0.85,
-      sheenRoughness: 0.65,
-      sheenColor: sheenCol,
-    });
-    this.legLowerMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(coatInfo.bodyHex).lerp(new THREE.Color(coatInfo.snoutHex), 0.44),
-      map: furPack.map,
-      normalMap: furPack.normalMap,
-      normalScale: new THREE.Vector2(0.22, 0.22),
-      roughness: 0.89,
-      sheen: 0.65,
-      sheenRoughness: 0.70,
-      sheenColor: sheenCol,
-    });
     this.pawTipMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(coatInfo.snoutHex).lerp(new THREE.Color('#23150C'), 0.26),
+      color: new THREE.Color(coatInfo.snoutHex).lerp(new THREE.Color('#23150C'), 0.28),
       roughness: 0.78,
       clearcoat: 0.16,
     });
     this.nailMat = new THREE.MeshStandardMaterial({
-      color: 0x22150d,
-      roughness: 0.42,
+      color: 0x20130b,
+      roughness: 0.40,
       metalness: 0.06,
     });
     this.tailMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(coatInfo.bodyHex).lerp(new THREE.Color(coatInfo.snoutHex), 0.18),
       map: furPack.map,
-      roughness: 0.92,
-      sheen: 0.85,
+      normalMap: furPack.normalMap,
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      roughness: 0.91,
+      sheen: 0.88,
       sheenColor: sheenCol,
     });
     this.earOuterMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(coatInfo.snoutHex).lerp(new THREE.Color(coatInfo.bodyHex), 0.36),
+      color: new THREE.Color(coatInfo.snoutHex).lerp(new THREE.Color(coatInfo.bodyHex), 0.34),
       map: furPack.map,
       roughness: 0.90,
-      sheen: 0.78,
+      sheen: 0.8,
       sheenColor: sheenCol,
     });
     this.earInnerMat = new THREE.MeshStandardMaterial({
@@ -466,19 +688,12 @@ export class CapybaraActor {
       color: new THREE.Color(coatInfo.bodyHex).lerp(new THREE.Color(coatInfo.snoutHex), 0.24),
       map: furPack.map,
       roughness: 0.88,
-      sheen: 0.8,
-      sheenColor: sheenCol,
-    });
-    this.jawMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(coatInfo.snoutHex).lerp(new THREE.Color(coatInfo.bellyHex || coatInfo.bodyHex), 0.35),
-      map: furPack.map,
-      roughness: 0.90,
-      sheen: 0.75,
+      sheen: 0.85,
       sheenColor: sheenCol,
     });
     this.lineMat = new THREE.MeshPhysicalMaterial({
-      color: 0x25140b,
-      roughness: 0.38,
+      color: 0x24130a,
+      roughness: 0.36,
       clearcoat: 0.38,
       clearcoatRoughness: 0.25,
     });
@@ -493,112 +708,104 @@ export class CapybaraActor {
     this.cheekMat = new THREE.MeshBasicMaterial({
       color: 0xee9186,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.12,
     });
 
     // ==========================================
-    // 全身28関節・本格カピバラ骨格
+    // 1. 胴体〜首〜頭の6本ボーン階層 + 1枚連続SkinnedMesh（芋虫の段々ゼロ！）
     // ==========================================
-    this.pelvisGroup = new THREE.Group();
-    this.pelvisGroup.position.set(0, 0.48, -0.22);
+    this.pelvisGroup = new THREE.Bone();
+    this.pelvisGroup.position.set(0, 0.52, -0.26);
+
+    this.spineMidGroup = new THREE.Bone();
+    this.spineMidGroup.position.set(0, 0.01, 0.20);
+    this.pelvisGroup.add(this.spineMidGroup);
+
+    this.chestGroup = new THREE.Bone();
+    this.chestGroup.position.set(0, 0.01, 0.22);
+    this.spineMidGroup.add(this.chestGroup);
+
+    this.neckLowerGroup = new THREE.Bone();
+    this.neckLowerGroup.position.set(0, 0.06, 0.14);
+    this.chestGroup.add(this.neckLowerGroup);
+
+    this.neckUpperGroup = new THREE.Bone();
+    this.neckUpperGroup.position.set(0, 0.06, 0.10);
+    this.neckLowerGroup.add(this.neckUpperGroup);
+
+    this.headGroup = new THREE.Bone();
+    this.headGroup.position.set(0, 0.08, 0.08);
+    this.neckUpperGroup.add(this.headGroup);
+
     this.rig.add(this.pelvisGroup);
 
-    this.rumpMesh = new THREE.Mesh(geos.pelvis, this.furMat);
-    this.rumpMesh.castShadow = true;
-    this.rumpMesh.receiveShadow = true;
-    this.rumpMesh.userData.capyId = capyData.id;
-    this.pelvisGroup.add(this.rumpMesh);
-    this.bodyMesh = this.rumpMesh;
+    // 1枚連続の胴体〜頭SkinnedMesh生成＆バインド
+    this.bodyGeo = buildSeamlessBodyGeometry();
+    paintBodyCoatColors(this.bodyGeo, coatInfo);
 
-    // 控えめで可愛い2段しっぽ
+    this.bodyMesh = new THREE.SkinnedMesh(this.bodyGeo, this.furMat);
+    this.bodyMesh.castShadow = true;
+    this.bodyMesh.receiveShadow = true;
+    this.bodyMesh.frustumCulled = false;
+    this.bodyMesh.userData.capyId = capyData.id;
+    this.rig.add(this.bodyMesh);
+
+    const bodySkeleton = new THREE.Skeleton([
+      this.pelvisGroup,
+      this.spineMidGroup,
+      this.chestGroup,
+      this.neckLowerGroup,
+      this.neckUpperGroup,
+      this.headGroup,
+    ]);
+    this.rig.updateMatrixWorld(true);
+    this.bodyMesh.bind(bodySkeleton);
+    this.headMesh = this.bodyMesh;
+
+    // 控えめで可愛い2段しっぽ（お尻にちょこんと）
     this.tailRoot = new THREE.Group();
-    this.tailRoot.position.set(0, -0.06, -0.45);
-    const tailBase = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), this.tailMat);
+    this.tailRoot.position.set(0, -0.04, -0.49);
+    const tailBase = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), this.tailMat);
     tailBase.scale.set(0.95, 0.85, 1.12);
     tailBase.castShadow = true;
     tailBase.userData.capyId = capyData.id;
     this.tailRoot.add(tailBase);
 
     this.tailTip = new THREE.Group();
-    this.tailTip.position.set(0, 0.004, -0.038);
-    const tailTipMesh = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), this.tailMat);
+    this.tailTip.position.set(0, 0.004, -0.036);
+    const tailTipMesh = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), this.tailMat);
     tailTipMesh.scale.set(0.9, 0.84, 1.15);
-    tailTipMesh.position.set(0, 0.004, -0.016);
+    tailTipMesh.position.set(0, 0.004, -0.014);
     tailTipMesh.castShadow = true;
     this.tailTip.add(tailTipMesh);
     this.tailRoot.add(this.tailTip);
     this.pelvisGroup.add(this.tailRoot);
 
-    // 背骨中間
-    this.spineMidGroup = new THREE.Group();
-    this.spineMidGroup.position.set(0, 0.00, 0.16);
-    this.pelvisGroup.add(this.spineMidGroup);
-
-    this.spineMidMesh = new THREE.Mesh(geos.spineMid, this.furMat);
-    this.spineMidMesh.castShadow = true;
-    this.spineMidMesh.receiveShadow = true;
-    this.spineMidMesh.userData.capyId = capyData.id;
-    this.spineMidGroup.add(this.spineMidMesh);
-
-    // 胸・肩
-    this.chestGroup = new THREE.Group();
-    this.chestGroup.position.set(0, -0.01, 0.18);
-    this.spineMidGroup.add(this.chestGroup);
-
-    this.chestMesh = new THREE.Mesh(geos.chest, this.furMat);
-    this.chestMesh.castShadow = true;
-    this.chestMesh.receiveShadow = true;
-    this.chestMesh.userData.capyId = capyData.id;
-    this.chestGroup.add(this.chestMesh);
-
-    // 首2段（シームレス太首）
-    this.neckLowerGroup = new THREE.Group();
-    this.neckLowerGroup.position.set(0, 0.07, 0.22);
-    this.chestGroup.add(this.neckLowerGroup);
-
-    this.neckMesh = new THREE.Mesh(geos.neck, this.furMat);
-    this.neckMesh.castShadow = true;
-    this.neckMesh.receiveShadow = true;
-    this.neckMesh.userData.capyId = capyData.id;
-    this.neckLowerGroup.add(this.neckMesh);
-
-    this.neckUpperGroup = new THREE.Group();
-    this.neckUpperGroup.position.set(0, 0.07, 0.08);
-    this.neckLowerGroup.add(this.neckUpperGroup);
-
-    // 頭部（3Dスカルプト・極点ゼロ！）
-    this.headGroup = new THREE.Group();
-    this.headGroup.position.set(0, 0.06, 0.06);
-    this.neckUpperGroup.add(this.headGroup);
-
-    this.headMesh = new THREE.Mesh(geos.head, this.furMat);
-    this.headMesh.castShadow = true;
-    this.headMesh.receiveShadow = true;
-    this.headMesh.userData.capyId = capyData.id;
-    this.headGroup.add(this.headMesh);
-
-    // 本物のカピバラらしい小さなカップ型耳
+    // 2. カピバラらしい小さなカップ型両耳 + 穏やかな目・鼻・口・ヒゲ（すべてheadGroupのローカル座標に厳密配置）
     this.leftEar = this._createCapyEar(-1);
     this.rightEar = this._createCapyEar(1);
     this.headGroup.add(this.leftEar, this.rightEar);
 
-    // 崩れない穏やかアーモンド瞳・斜め鼻孔・自然なY字口・繊細ヒゲ・下顎
-    this._buildAuthenticCapyFace();
+    this._buildCleanCapyFace();
 
-    // 頭上アクセサリー用スロット（彫刻頭頂にピタッと密着）
+    // 頭上アクセサリー用スロット（頭頂表面にピタッと密着）
     this.accessoryMount = new THREE.Group();
-    this.accessoryMount.position.set(0, HEAD_CROWN_PT.y - 0.006, 0.06);
+    this.accessoryMount.position.set(
+      0,
+      (HEAD_CROWN_SURFACE.y - HEAD_BONE_RIG.y) - 0.008,
+      (0.58 - HEAD_BONE_RIG.z)
+    );
     this.headGroup.add(this.accessoryMount);
     this.currentAccessoryId = null;
 
-    // 4本足×4関節
+    // 3. つなぎ目ゼロの4本足（各1本連続SkinnedMesh＋4ボーン：人形関節の切れ目ゼロ！）
     this.frontLegs = [
-      this._createArticulatedLeg(-1, true, capyData.id),
-      this._createArticulatedLeg( 1, true, capyData.id),
+      this._createSeamlessSkinnedLeg(-1, true, capyData.id, coatInfo),
+      this._createSeamlessSkinnedLeg( 1, true, capyData.id, coatInfo),
     ];
     this.backLegs = [
-      this._createArticulatedLeg(-1, false, capyData.id),
-      this._createArticulatedLeg( 1, false, capyData.id),
+      this._createSeamlessSkinnedLeg(-1, false, capyData.id, coatInfo),
+      this._createSeamlessSkinnedLeg( 1, false, capyData.id, coatInfo),
     ];
 
     // 選択リング
@@ -615,7 +822,7 @@ export class CapybaraActor {
     this.selectRing.position.y = 0.024;
     this.root.add(this.selectRing);
 
-    // アニメーション＆ステート
+    // アニメーション＆行動ステート
     this.time = Math.random() * 12;
     this.walkPhase = Math.random() * 6;
     this.walkBlend = 0;
@@ -655,122 +862,99 @@ export class CapybaraActor {
     this.syncData(capyData, coatInfo);
   }
 
-  _createArticulatedLeg(side, isFront, capyId) {
-    const upperPivot = new THREE.Group();
+  /**
+   * つなぎ目ゼロの1本連続SkinnedMesh脚（4関節：肩/股 -> ひじ/ひざ -> 足首 -> 足指）
+   */
+  _createSeamlessSkinnedLeg(side, isFront, capyId, coatInfo) {
+    const legRoot = new THREE.Group();
+    const upperLen = isFront ? 0.175 : 0.195;
+    const lowerLen = isFront ? 0.165 : 0.165;
+
     if (isFront) {
-      upperPivot.position.set(side * 0.22, -0.13, 0.12);
-      this.chestGroup.add(upperPivot);
+      legRoot.position.set(side * 0.21, -0.14, 0.06);
+      this.chestGroup.add(legRoot);
     } else {
-      upperPivot.position.set(side * 0.24, -0.10, -0.15);
-      this.pelvisGroup.add(upperPivot);
+      legRoot.position.set(side * 0.23, -0.10, -0.14);
+      this.pelvisGroup.add(legRoot);
     }
 
-    const hipJoint = new THREE.Mesh(
-      new THREE.SphereGeometry(isFront ? 0.108 : 0.140, 16, 14),
-      this.legUpperMat
-    );
-    hipJoint.scale.set(0.84, 1.08, 1.15);
-    hipJoint.castShadow = true;
-    hipJoint.userData.capyId = capyId;
-    upperPivot.add(hipJoint);
+    const upperPivot = new THREE.Bone();
+    upperPivot.position.set(0, 0, 0);
 
-    const upperLen = isFront ? 0.15 : 0.175;
-    const upperMesh = new THREE.Mesh(
-      new THREE.CapsuleGeometry(isFront ? 0.082 : 0.096, upperLen * 0.65, 8, 14),
-      this.legUpperMat
-    );
-    upperMesh.position.set(0, -upperLen * 0.52, 0);
-    upperMesh.castShadow = true;
-    upperMesh.userData.capyId = capyId;
-    upperPivot.add(upperMesh);
-
-    const lowerPivot = new THREE.Group();
+    const lowerPivot = new THREE.Bone();
     lowerPivot.position.set(0, -upperLen, 0);
     upperPivot.add(lowerPivot);
 
-    const kneeJoint = new THREE.Mesh(
-      new THREE.SphereGeometry(isFront ? 0.072 : 0.078, 12, 10),
-      this.legLowerMat
-    );
-    lowerPivot.add(kneeJoint);
-
-    const lowerLen = isFront ? 0.14 : 0.15;
-    const lowerMesh = new THREE.Mesh(
-      new THREE.CapsuleGeometry(isFront ? 0.066 : 0.070, lowerLen * 0.68, 8, 14),
-      this.legLowerMat
-    );
-    lowerMesh.position.set(0, -lowerLen * 0.52, 0);
-    lowerMesh.castShadow = true;
-    lowerMesh.userData.capyId = capyId;
-    lowerPivot.add(lowerMesh);
-
-    const anklePivot = new THREE.Group();
-    anklePivot.position.set(0, -lowerLen, 0.008);
+    const anklePivot = new THREE.Bone();
+    anklePivot.position.set(0, -lowerLen, 0);
     lowerPivot.add(anklePivot);
 
-    const heel = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), this.pawTipMat);
-    heel.scale.set(0.95, 0.52, 1.05);
-    heel.position.set(0, -0.018, 0.006);
-    anklePivot.add(heel);
-
-    const pawPivot = new THREE.Group();
-    pawPivot.position.set(0, -0.022, 0.042);
+    const pawPivot = new THREE.Bone();
+    pawPivot.position.set(0, -0.042, 0.032);
     anklePivot.add(pawPivot);
 
-    const pawPad = new THREE.Mesh(new THREE.SphereGeometry(0.066, 12, 10), this.pawTipMat);
-    pawPad.scale.set(0.98, 0.44, 1.2);
-    pawPad.position.set(0, 0, 0.015);
-    pawPad.castShadow = true;
-    pawPivot.add(pawPad);
+    legRoot.add(upperPivot);
 
-    const toes = isFront ? [-0.042, -0.014, 0.014, 0.042] : [-0.035, 0, 0.035];
+    const legGeo = buildSeamlessLegGeometry(isFront, upperLen, lowerLen);
+    paintLegCoatColors(legGeo, coatInfo, upperLen, lowerLen);
+
+    const legMesh = new THREE.SkinnedMesh(legGeo, this.furMat);
+    legMesh.castShadow = true;
+    legMesh.receiveShadow = true;
+    legMesh.frustumCulled = false;
+    legMesh.userData.capyId = capyId;
+    legRoot.add(legMesh);
+
+    const legSkel = new THREE.Skeleton([upperPivot, lowerPivot, anklePivot, pawPivot]);
+    this.rig.updateMatrixWorld(true);
+    legMesh.bind(legSkel);
+
+    // 足指と小さな蹄状爪（pawPivotの子にして自然接地）
+    const toes = isFront ? [-0.038, -0.013, 0.013, 0.038] : [-0.032, 0, 0.032];
     toes.forEach((tx) => {
-      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), this.pawTipMat);
-      toe.scale.set(0.88, 0.65, 1.35);
-      toe.position.set(tx, -0.006, 0.068);
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), this.pawTipMat);
+      toe.scale.set(0.88, 0.62, 1.35);
+      toe.position.set(tx, -0.004, 0.046);
       pawPivot.add(toe);
 
-      const nail = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), this.nailMat);
-      nail.scale.set(0.8, 0.6, 1.35);
-      nail.position.set(tx, -0.010, 0.094);
+      const nail = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 6), this.nailMat);
+      nail.scale.set(0.78, 0.58, 1.35);
+      nail.position.set(tx, -0.008, 0.072);
       pawPivot.add(nail);
     });
 
-    return { upperPivot, lowerPivot, anklePivot, pawPivot, side, isFront };
+    return { upperPivot, lowerPivot, anklePivot, pawPivot, legGeo, upperLen, lowerLen, side, isFront };
   }
 
-  /**
-   * 本物のカピバラらしい小さく丸く折れたカップ型の耳（クマ耳を卒業！）
-   */
-  _createCapyEar(side) {
-    const earSurf = sampleHeadSurface(side * 0.72, 0.64, -0.26, -0.012);
-    const g = new THREE.Group();
-    g.position.copy(earSurf.pos);
-    g.rotation.set(-0.22, side * 0.58, side * -0.34);
+  _toHeadLocal(rigVec) {
+    return rigVec.clone().sub(HEAD_BONE_RIG);
+  }
 
-    // 外側の丸いカップ耳殻
-    const cupGeo = new THREE.SphereGeometry(0.068, 16, 12, 0, Math.PI * 1.18, 0.12, Math.PI * 0.80);
+  _createCapyEar(side) {
+    const theta = side === 1 ? 0.92 : Math.PI - 0.92;
+    const earSurf = sampleSideSurfaceAt(0.51, theta, -0.012);
+    const g = new THREE.Group();
+    g.position.copy(this._toHeadLocal(earSurf.pos));
+    g.rotation.set(-0.20, side * 0.56, side * -0.32);
+
+    const cupGeo = new THREE.SphereGeometry(0.066, 16, 12, 0, Math.PI * 1.18, 0.12, Math.PI * 0.80);
     const outer = new THREE.Mesh(cupGeo, this.earOuterMat);
     outer.material.side = THREE.DoubleSide;
-    outer.scale.set(0.82, 1.06, 0.64);
+    outer.scale.set(0.82, 1.04, 0.62);
     outer.rotation.y = side > 0 ? -0.4 : Math.PI + 0.4;
     outer.castShadow = true;
     g.add(outer);
 
-    // 内側の柔らかい耳くぼみ
-    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), this.earInnerMat);
-    inner.scale.set(0.68, 0.86, 0.25);
-    inner.position.set(side * 0.006, 0.004, 0.016);
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), this.earInnerMat);
+    inner.scale.set(0.68, 0.86, 0.24);
+    inner.position.set(side * 0.005, 0.004, 0.015);
     g.add(inner);
 
-    g.userData.baseRotZ = side * -0.34;
+    g.userData.baseRotZ = side * -0.32;
     return g;
   }
 
-  /**
-   * カピバラ本来の穏やかな目元・斜め鼻孔・立体上唇に沿うY字口・繊細ヒゲを構築
-   */
-  _buildAuthenticCapyFace() {
+  _buildCleanCapyFace() {
     this.eyeUnits = [];
 
     const eyeBallGeo = new THREE.SphereGeometry(0.036, 20, 16);
@@ -778,22 +962,22 @@ export class CapybaraActor {
     const closedArcGeo = new THREE.TorusGeometry(0.038, 0.0085, 8, 18, Math.PI * 0.78);
 
     [-1, 1].forEach((side) => {
-      // カピバラの黄金位置：耳より前・鼻より上・眼窩のくぼみに自然に収まる位置
-      const eyeSurf = sampleHeadSurface(side * 0.76, 0.36, 0.30, 0.004);
-      const lookTarget = eyeSurf.pos.clone().add(eyeSurf.normal);
+      // カピバラらしい高配置＆鼻先を長く見せる黄金の目位置 (z = 0.65)
+      const eyeTheta = side === 1 ? 0.44 : Math.PI - 0.44;
+      const eyeSurf = sampleSideSurfaceAt(0.65, eyeTheta, 0.004);
+      const localPos = this._toHeadLocal(eyeSurf.pos);
+      const localLook = localPos.clone().add(eyeSurf.normal);
 
       const socket = new THREE.Group();
-      socket.position.copy(eyeSurf.pos);
-      socket.lookAt(lookTarget);
+      socket.position.copy(localPos);
+      socket.lookAt(localLook);
 
-      // ① 開いている瞳ユニット（飛び出さない穏やかアーモンド瞳＋上まぶたフード）
+      // ① 開いている瞳ユニット（潤みダークブラウン＋穏やか上まぶた）
       const openUnit = new THREE.Group();
-
       const iris = new THREE.Mesh(eyeBallGeo, this.eyeGlossMat);
       iris.scale.set(1.26, 0.76, 0.44);
       iris.rotation.y = -Math.PI / 2;
 
-      // 優しいまったり目元を作る毛色の上まぶた＆まつげライン
       const browHood = new THREE.Mesh(hoodGeo, this.eyelidMat);
       browHood.rotation.z = Math.PI / 2;
       browHood.position.set(0, 0.022, 0.007);
@@ -805,7 +989,7 @@ export class CapybaraActor {
       openUnit.add(iris, browHood, lashLine);
       socket.add(openUnit);
 
-      // ② うっとり閉じ目ユニット（ゆず湯・お昼寝・まばたき時に100%綺麗に閉じる優しい弧！）
+      // ② うっとり閉じ目ユニット（ゆず湯・お昼寝・まばたき時に綺麗に閉じる）
       const closedUnit = new THREE.Group();
       const cArc = new THREE.Mesh(closedArcGeo, this.lineMat);
       cArc.scale.set(1.18, 0.76, 0.6);
@@ -815,7 +999,7 @@ export class CapybaraActor {
       closedUnit.visible = false;
       socket.add(closedUnit);
 
-      // ③ ごきげんにっこり目ユニット（なでられ時・超ごきげん時）
+      // ③ ごきげんにっこり目ユニット
       const happyUnit = new THREE.Group();
       const hArc = new THREE.Mesh(closedArcGeo, this.lineMat);
       hArc.scale.set(1.16, 0.78, 0.6);
@@ -829,79 +1013,78 @@ export class CapybaraActor {
       this.eyeUnits.push({ openUnit, closedUnit, happyUnit });
 
       // ほんのり温もり頬
-      const cheekSurf = sampleHeadSurface(side * 0.86, -0.18, 0.34, 0.003);
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), this.cheekMat);
+      const cheekTheta = side === 1 ? -0.18 : Math.PI + 0.18;
+      const cheekSurf = sampleSideSurfaceAt(0.67, cheekTheta, 0.003);
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), this.cheekMat);
       cheek.scale.set(1.2, 0.68, 0.16);
-      cheek.position.copy(cheekSurf.pos);
-      cheek.lookAt(cheekSurf.pos.clone().add(cheekSurf.normal));
+      const cLocal = this._toHeadLocal(cheekSurf.pos);
+      cheek.position.copy(cLocal);
+      cheek.lookAt(cLocal.clone().add(cheekSurf.normal));
       this.headGroup.add(cheek);
     });
 
-    // --- クンクン動く鼻先＆本物のカピバラらしいY字口＋繊細ヒゲ ---
+    // --- クンクン動く鼻先＆穏やかなカピバラのY字口＆繊細ヒゲ（飛び出す下顎は完全廃止！） ---
     this.noseTipGroup = new THREE.Group();
     this.headGroup.add(this.noseTipGroup);
 
-    // 1. 斜めハの字の自然な鼻孔（左右にしっかり離れて配置）
+    // 1. 広めハの字の自然な鼻孔
     [-1, 1].forEach((side) => {
-      const nSurf = sampleHeadSurface(side * 0.35, 0.25, 0.90, 0.002);
-      const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), this.lineMat);
-      nostril.scale.set(1.38, 0.52, 0.38);
-      nostril.position.copy(nSurf.pos);
-      nostril.lookAt(nSurf.pos.clone().add(nSurf.normal));
+      const nSurf = sampleFrontNoseSurface(side * 0.44, 0.28, 0.003);
+      const nLocal = this._toHeadLocal(nSurf.pos);
+      const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.021, 12, 10), this.lineMat);
+      nostril.scale.set(1.36, 0.52, 0.38);
+      nostril.position.copy(nLocal);
+      nostril.lookAt(nLocal.clone().add(nSurf.normal));
       nostril.rotateZ(side * -0.34);
       this.noseTipGroup.add(nostril);
     });
 
-    // 2. 鼻の真ん中の浅い人中ライン（彫刻した溝に沿って極細配置）
-    const phPts = [0.10, -0.02, -0.14, -0.25].map((uy) =>
-      sampleHeadSurface(0, uy, 0.97, 0.002).pos
+    // 2. 人中ライン（鼻の真ん中）
+    const phPts = [0.14, -0.02, -0.18, -0.34].map((dy) =>
+      this._toHeadLocal(sampleFrontNoseSurface(0, dy, 0.003).pos)
     );
     this.noseTipGroup.add(createSurfaceCurveMesh(phPts, 0.0052, this.lineMat));
 
-    // 3. 立体ぷっくり上唇パッドの下を縁取る「本物のカピバラY字口ライン」（猫のωを廃止！）
+    // 3. 穏やかなカピバラY字口ライン（立体上唇の下をすっきり縁取る）
     [-1, 1].forEach((side) => {
       const mouthPts = [
-        sampleHeadSurface(0.0,         -0.24, 0.97, 0.002).pos,
-        sampleHeadSurface(side * 0.14, -0.29, 0.94, 0.002).pos,
-        sampleHeadSurface(side * 0.30, -0.31, 0.89, 0.002).pos,
-        sampleHeadSurface(side * 0.46, -0.27, 0.82, 0.002).pos,
+        this._toHeadLocal(sampleFrontNoseSurface(0.0,         -0.33, 0.003).pos),
+        this._toHeadLocal(sampleFrontNoseSurface(side * 0.18, -0.40, 0.003).pos),
+        this._toHeadLocal(sampleFrontNoseSurface(side * 0.40, -0.43, 0.003).pos),
+        this._toHeadLocal(sampleFrontNoseSurface(side * 0.62, -0.38, 0.003).pos),
       ];
       this.noseTipGroup.add(createSurfaceCurveMesh(mouthPts, 0.0055, this.lineMat));
     });
 
-    // 4. 繊細なヒゲ（左右5本ずつ・ぷっくり上唇パッドの側面から自然に生える）
+    // 4. 繊細なヒゲ（左右4本ずつ）
     const whiskerMat = new THREE.MeshBasicMaterial({
       color: 0x3b2517,
       transparent: true,
       opacity: 0.38,
     });
     [-1, 1].forEach((side) => {
-      for (let i = 0; i < 5; i++) {
-        const wy = -0.04 - i * 0.055;
-        const wz = 0.78 + (i % 2) * 0.05;
-        const ws = sampleHeadSurface(side * 0.54, wy, wz, -0.006);
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0005, 0.12 + (i % 2) * 0.025, 4), whiskerMat);
-        w.position.copy(ws.pos).add(new THREE.Vector3(side * 0.05, -0.004 * i, -0.015));
-        w.rotation.z = side * (Math.PI * 0.48 + (i - 2) * 0.06);
-        w.rotation.y = side * -0.28;
+      for (let i = 0; i < 4; i++) {
+        const wz = 0.82 + i * 0.02;
+        const wTheta = side === 1 ? -0.14 - i * 0.07 : Math.PI + 0.14 + i * 0.07;
+        const ws = sampleSideSurfaceAt(wz, wTheta, -0.004);
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0005, 0.115 + (i % 2) * 0.02, 4), whiskerMat);
+        w.position.copy(this._toHeadLocal(ws.pos)).add(new THREE.Vector3(side * 0.048, -0.004 * i, -0.01));
+        w.rotation.z = side * (Math.PI * 0.48 + (i - 1.5) * 0.065);
+        w.rotation.y = side * -0.26;
         this.noseTipGroup.add(w);
       }
     });
 
-    // 5. 奥まった小さな下顎（もぐもぐ咀嚼用）
-    this.jawGroup = new THREE.Group();
-    this.jawGroup.position.set(0, -0.145, 0.32);
-    const jawMesh = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), this.jawMat);
-    jawMesh.scale.set(1.10, 0.44, 1.42);
-    jawMesh.position.set(0, -0.015, 0.07);
-    const tongue = new THREE.Mesh(
+    // 5. もぐもぐ咀嚼時だけ小さく動く口（通常時は完全に非表示なので二重あごゼロ！）
+    const chewPos = this._toHeadLocal(sampleFrontNoseSurface(0, -0.46, 0.004).pos);
+    this.chewMouthMesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.032, 10, 8),
-      new THREE.MeshStandardMaterial({ color: 0xd97d7d, roughness: 0.65 })
+      new THREE.MeshStandardMaterial({ color: 0xc96b6b, roughness: 0.7 })
     );
-    tongue.scale.set(1.0, 0.40, 0.85);
-    tongue.position.set(0, 0.012, 0.15);
-    this.jawGroup.add(jawMesh, tongue);
-    this.headGroup.add(this.jawGroup);
+    this.chewMouthMesh.scale.set(1.15, 0.65, 0.35);
+    this.chewMouthMesh.position.copy(chewPos);
+    this.chewMouthMesh.visible = false;
+    this.headGroup.add(this.chewMouthMesh);
   }
 
   setSelected(flag) {
@@ -957,26 +1140,19 @@ export class CapybaraActor {
 
     if (coatInfo && coatInfo.id !== this.coat?.id) {
       this.coat = coatInfo;
-      const geos = getCapyCoatGeometries(coatInfo);
-      this.rumpMesh.geometry = geos.pelvis;
-      this.spineMidMesh.geometry = geos.spineMid;
-      this.chestMesh.geometry = geos.chest;
-      this.neckMesh.geometry = geos.neck;
-      this.headMesh.geometry = geos.head;
+      paintBodyCoatColors(this.bodyGeo, coatInfo);
+      for (const l of [...this.frontLegs, ...this.backLegs]) {
+        paintLegCoatColors(l.legGeo, coatInfo, l.upperLen, l.lowerLen);
+      }
 
-      const sheenCol = new THREE.Color(coatInfo.bodyHex).lerp(new THREE.Color('#FFF4E2'), 0.55);
+      const sheenCol = new THREE.Color(coatInfo.bodyHex).lerp(new THREE.Color('#FFF4E2'), 0.52);
       this.furMat.sheenColor = sheenCol;
-      this.legUpperMat.color.set(coatInfo.bodyHex).lerp(new THREE.Color(coatInfo.snoutHex), 0.14);
-      this.legUpperMat.sheenColor = sheenCol;
-      this.legLowerMat.color.set(coatInfo.bodyHex).lerp(new THREE.Color(coatInfo.snoutHex), 0.44);
-      this.legLowerMat.sheenColor = sheenCol;
-      this.pawTipMat.color.set(coatInfo.snoutHex).lerp(new THREE.Color('#23150C'), 0.26);
+      this.pawTipMat.color.set(coatInfo.snoutHex).lerp(new THREE.Color('#23150C'), 0.28);
       this.tailMat.color.set(coatInfo.bodyHex).lerp(new THREE.Color(coatInfo.snoutHex), 0.18);
       this.tailMat.sheenColor = sheenCol;
-      this.earOuterMat.color.set(coatInfo.snoutHex).lerp(new THREE.Color(coatInfo.bodyHex), 0.36);
+      this.earOuterMat.color.set(coatInfo.snoutHex).lerp(new THREE.Color(coatInfo.bodyHex), 0.34);
       this.earInnerMat.color.set(coatInfo.snoutHex).lerp(new THREE.Color('#BD8174'), 0.24);
       this.eyelidMat.color.set(coatInfo.bodyHex).lerp(new THREE.Color(coatInfo.snoutHex), 0.24);
-      this.jawMat.color.set(coatInfo.snoutHex).lerp(new THREE.Color(coatInfo.bellyHex || coatInfo.bodyHex), 0.35);
     }
 
     if (capyData.accessoryId !== this.currentAccessoryId) {
@@ -1164,7 +1340,7 @@ export class CapybaraActor {
       this.manualPostureTimer = Math.max(0, this.manualPostureTimer - dt);
     }
 
-    // 1. 確実に綺麗に切り替わる目元（うっとり閉じ目・にっこり目・まばたき・穏やかアーモンド瞳）
+    // 1. 目元・表情の自然な切り替え
     this.blinkTimer -= dt;
     if (this.blinkTimer <= 0) {
       this.isBlinking = !this.isBlinking;
@@ -1204,16 +1380,16 @@ export class CapybaraActor {
       }
     }
 
-    // クンクン鼻先ピクピク
-    const sniffAmp = this.sleeping ? 0.002 : (this.posture === 'graze' ? 0.011 : 0.005);
+    // クンクン鼻先ピクピク＆もぐもぐ時だけの可愛い小口
+    const sniffAmp = this.sleeping ? 0.0015 : (this.posture === 'graze' ? 0.009 : 0.004);
     this.noseTipGroup.position.y = Math.sin(this.time * 4.8) * sniffAmp;
-    this.noseTipGroup.rotation.x = Math.sin(this.time * 4.8) * sniffAmp * 2.2;
 
     const isChewing = this.posture === 'graze' || this.currentExpression === 'munch';
     if (isChewing) {
-      this.jawGroup.rotation.x = (Math.sin(this.time * 10.0) * 0.5 + 0.5) * 0.28;
+      const open = Math.sin(this.time * 10.5) > 0.05;
+      this.chewMouthMesh.visible = open;
     } else {
-      this.jawGroup.rotation.x *= 0.85;
+      this.chewMouthMesh.visible = false;
     }
 
     // 2. ホップ＆弾力
@@ -1261,11 +1437,11 @@ export class CapybaraActor {
     this.headLookTimer -= dt;
     if (this.headLookTimer <= 0) {
       this.headLookTimer = 2.4 + Math.random() * 3.4;
-      this.headTargetYaw = (Math.random() - 0.5) * 0.44;
-      this.headTargetTilt = (Math.random() - 0.5) * 0.16;
+      this.headTargetYaw = (Math.random() - 0.5) * 0.42;
+      this.headTargetTilt = (Math.random() - 0.5) * 0.14;
     }
 
-    // 5. 全身28関節ポーズブレンド
+    // 5. 全身SkinnedMeshのしなやかポーズブレンド
     const wantSit = !this.isMoving && !bathing && !this.sleeping && this.posture === 'sit' ? 1 : 0;
     const wantLie = !this.isMoving && !bathing && (this.sleeping || this.posture === 'lie') ? 1 : 0;
     const wantStretch = !this.isMoving && !bathing && !this.sleeping && this.posture === 'stretch' ? 1 : 0;
@@ -1274,13 +1450,13 @@ export class CapybaraActor {
     this.lieBlend += (wantLie - this.lieBlend) * Math.min(1, dt * 3.4);
     this.stretchBlend += (wantStretch - this.stretchBlend) * Math.min(1, dt * 3.2);
 
-    const breathe = Math.sin(this.time * (this.sleeping ? 1.3 : 1.9)) * 0.016;
+    const breathe = Math.sin(this.time * (this.sleeping ? 1.3 : 1.9)) * 0.015;
     const sc = this.baseScale || 1;
     const hopStretch = Math.max(0, this.hopY * 0.22);
     this.rig.scale.set(
-      (1 + this.squishAmount * 0.28 - hopStretch * 0.24 - breathe * 0.2) * sc,
-      (1 - this.squishAmount * 0.32 + hopStretch * 0.28 + breathe) * sc,
-      (1 + this.squishAmount * 0.22 - breathe * 0.14 + this.stretchBlend * 0.07) * sc
+      (1 + this.squishAmount * 0.26 - hopStretch * 0.22 - breathe * 0.2) * sc,
+      (1 - this.squishAmount * 0.30 + hopStretch * 0.26 + breathe) * sc,
+      (1 + this.squishAmount * 0.20 - breathe * 0.14 + this.stretchBlend * 0.07) * sc
     );
 
     let spineMidPitch = 0;
@@ -1293,8 +1469,8 @@ export class CapybaraActor {
     let headYaw = this.headTargetYaw;
     let headRoll = this.headTargetTilt;
 
-    const restBackU = 0.20;
-    const restBackL = -0.36;
+    const restBackU = 0.18;
+    const restBackL = -0.34;
     const restBackA = 0.16;
 
     this.selectRing.position.y = bathing ? 0.675 : 0.024;
@@ -1306,34 +1482,34 @@ export class CapybaraActor {
       this.pelvisGroup.rotation.set(0, 0, Math.sin(this.time * 0.75) * 0.022);
       spineMidPitch = -0.04;
       chestPitch = -0.04;
-      neckLowPitch = -0.06;
-      neckUpPitch = -0.05;
-      headPitch = -0.06 + Math.sin(this.time * 0.85) * 0.025;
+      neckLowPitch = -0.05;
+      neckUpPitch = -0.04;
+      headPitch = -0.05 + Math.sin(this.time * 0.85) * 0.022;
       headYaw = Math.sin(this.time * 0.45) * 0.08;
       headRoll = 0;
-      this.frontLegs.forEach((l) => this._lerpLeg(l, -0.55, 1.05, -0.35, 0.1, k));
-      this.backLegs.forEach((l) => this._lerpLeg(l, 0.75, -1.25, 0.45, -0.1, k));
+      this.frontLegs.forEach((l) => this._lerpLeg(l, -0.52, 0.98, -0.32, 0.1, k));
+      this.backLegs.forEach((l) => this._lerpLeg(l, 0.70, -1.18, 0.42, -0.1, k));
     } else if (this.isMoving) {
       const w = Math.sin(this.walkPhase);
-      this.rig.position.y = Math.abs(w) * 0.042 + this.hopY;
-      this.pelvisGroup.rotation.set(0, w * 0.055, w * 0.034);
-      spineMidYaw = -w * 0.045;
-      chestYaw = -w * 0.055;
-      chestPitch = 0.02 + Math.sin(this.walkPhase * 2) * 0.02;
-      neckLowPitch = 0.03;
+      this.rig.position.y = Math.abs(w) * 0.040 + this.hopY;
+      this.pelvisGroup.rotation.set(0, w * 0.05, w * 0.032);
+      spineMidYaw = -w * 0.04;
+      chestYaw = -w * 0.05;
+      chestPitch = 0.02 + Math.sin(this.walkPhase * 2) * 0.018;
+      neckLowPitch = 0.025;
       neckUpPitch = 0.02;
-      headPitch = Math.sin(this.walkPhase * 2 - 0.6) * 0.05;
+      headPitch = Math.sin(this.walkPhase * 2 - 0.6) * 0.045;
       headYaw = 0;
-      headRoll = -w * 0.028;
+      headRoll = -w * 0.026;
 
       this.frontLegs.forEach((l, idx) => {
         const ph = this.walkPhase + (idx === 0 ? 0 : Math.PI);
         const swing = Math.sin(ph);
         const lift = Math.max(0, Math.cos(ph));
-        const uX = swing * 0.48 - lift * 0.16;
-        const lX = lift * 0.78;
-        const aX = -uX * 0.55 - lift * 0.36;
-        const pX = lift * 0.32 - Math.max(0, -swing) * 0.18;
+        const uX = swing * 0.44 - lift * 0.15;
+        const lX = lift * 0.72;
+        const aX = -uX * 0.52 - lift * 0.34;
+        const pX = lift * 0.28 - Math.max(0, -swing) * 0.16;
         this._lerpLeg(l, uX, lX, aX, pX, k * 1.4);
       });
 
@@ -1341,64 +1517,64 @@ export class CapybaraActor {
         const ph = this.walkPhase + (idx === 0 ? Math.PI : 0);
         const swing = Math.sin(ph);
         const lift = Math.max(0, Math.cos(ph));
-        const uX = restBackU + swing * 0.46 - lift * 0.18;
-        const lX = restBackL - lift * 0.62;
-        const aX = restBackA + lift * 0.42 - swing * 0.22;
-        const pX = lift * 0.28;
+        const uX = restBackU + swing * 0.42 - lift * 0.16;
+        const lX = restBackL - lift * 0.58;
+        const aX = restBackA + lift * 0.38 - swing * 0.20;
+        const pX = lift * 0.25;
         this._lerpLeg(l, uX, lX, aX, pX, k * 1.4);
       });
     } else {
-      const dropY = -0.115 * this.sitBlend - 0.21 * this.lieBlend - 0.04 * this.stretchBlend;
+      const dropY = -0.11 * this.sitBlend - 0.20 * this.lieBlend - 0.04 * this.stretchBlend;
       this.rig.position.y = dropY + this.hopY;
 
-      const targetPelvisX = -0.36 * this.sitBlend + 0.18 * this.stretchBlend;
+      const targetPelvisX = -0.34 * this.sitBlend + 0.16 * this.stretchBlend;
       this.pelvisGroup.rotation.x += (targetPelvisX - this.pelvisGroup.rotation.x) * k;
       this.pelvisGroup.rotation.y *= 0.88;
       this.pelvisGroup.rotation.z += ((this.sleeping ? 0.04 : 0) - this.pelvisGroup.rotation.z) * k;
 
-      spineMidPitch = 0.12 * this.sitBlend + 0.16 * this.stretchBlend + (this.posture === 'graze' ? 0.06 : 0);
-      chestPitch = 0.16 * this.sitBlend - 0.10 * this.stretchBlend + (this.posture === 'graze' ? 0.10 : 0);
+      spineMidPitch = 0.11 * this.sitBlend + 0.14 * this.stretchBlend + (this.posture === 'graze' ? 0.05 : 0);
+      chestPitch = 0.15 * this.sitBlend - 0.08 * this.stretchBlend + (this.posture === 'graze' ? 0.09 : 0);
 
-      const fU =  0.08 * this.sitBlend - 1.12 * this.lieBlend - 0.88 * this.stretchBlend;
-      const fL =  0.06 * this.sitBlend + 2.02 * this.lieBlend + 0.12 * this.stretchBlend;
-      const fA = -0.06 * this.sitBlend - 0.78 * this.lieBlend + 0.52 * this.stretchBlend;
+      const fU =  0.08 * this.sitBlend - 1.05 * this.lieBlend - 0.82 * this.stretchBlend;
+      const fL =  0.06 * this.sitBlend + 1.88 * this.lieBlend + 0.12 * this.stretchBlend;
+      const fA = -0.06 * this.sitBlend - 0.72 * this.lieBlend + 0.48 * this.stretchBlend;
       const fP =  0.00 * this.sitBlend - 0.10 * this.lieBlend + 0.14 * this.stretchBlend;
       this.frontLegs.forEach((l) => this._lerpLeg(l, fU, fL, fA, fP, k));
 
       const restWeight = Math.max(0, 1 - this.sitBlend - this.lieBlend);
-      const bU = restBackU * restWeight - 0.84 * this.sitBlend - 1.05 * this.lieBlend + 0.12 * this.stretchBlend;
-      const bL = restBackL * restWeight + 1.38 * this.sitBlend + 1.92 * this.lieBlend - 0.18 * this.stretchBlend;
-      const bA = restBackA * restWeight - 0.18 * this.sitBlend - 0.72 * this.lieBlend + 0.06 * this.stretchBlend;
+      const bU = restBackU * restWeight - 0.80 * this.sitBlend - 1.00 * this.lieBlend + 0.10 * this.stretchBlend;
+      const bL = restBackL * restWeight + 1.32 * this.sitBlend + 1.82 * this.lieBlend - 0.16 * this.stretchBlend;
+      const bA = restBackA * restWeight - 0.16 * this.sitBlend - 0.68 * this.lieBlend + 0.06 * this.stretchBlend;
       const bP = 0.00 * restWeight + 0.02 * this.sitBlend - 0.12 * this.lieBlend;
       this.backLegs.forEach((l) => this._lerpLeg(l, bU, bL, bA, bP, k));
 
       if (this.sleeping) {
-        neckLowPitch = 0.14;
+        neckLowPitch = 0.12;
         neckUpPitch = 0.10;
-        headPitch = 0.14;
-        headYaw = 0.16;
+        headPitch = 0.12;
+        headYaw = 0.15;
         headRoll = 0.08;
       } else if (this.stretchBlend > 0.35) {
-        neckLowPitch = -0.18;
-        neckUpPitch = -0.14;
-        headPitch = -0.10;
+        neckLowPitch = -0.16;
+        neckUpPitch = -0.12;
+        headPitch = -0.08;
         headYaw = 0;
         headRoll = 0;
       } else if (this.petBlissTimer > 0) {
-        neckLowPitch = -0.10;
-        neckUpPitch = -0.10;
-        headPitch = -0.10;
+        neckLowPitch = -0.09;
+        neckUpPitch = -0.09;
+        headPitch = -0.09;
         headYaw = Math.sin(this.time * 4.0) * 0.10;
-        headRoll = 0.09;
+        headRoll = 0.08;
       } else if (this.posture === 'graze') {
-        neckLowPitch = 0.18;
-        neckUpPitch = 0.16;
-        headPitch = 0.18 + Math.sin(this.time * 8.5) * 0.045;
-        headYaw = Math.sin(this.time * 1.8) * 0.12;
+        neckLowPitch = 0.16;
+        neckUpPitch = 0.14;
+        headPitch = 0.16 + Math.sin(this.time * 8.5) * 0.04;
+        headYaw = Math.sin(this.time * 1.8) * 0.10;
         headRoll = 0;
       } else if (this.sitBlend > 0.2) {
         neckLowPitch = -0.04 * this.sitBlend;
-        headPitch = -0.06 * this.sitBlend;
+        headPitch = -0.05 * this.sitBlend;
       }
     }
 
@@ -1417,21 +1593,21 @@ export class CapybaraActor {
     this.headGroup.rotation.z += (headRoll - this.headGroup.rotation.z) * Math.min(1, dt * 4.5);
 
     const wagSpeed = this.tailWagBoost > 0 ? 18.0 : this.isMoving ? 11.5 : 4.0;
-    const wagAmp = this.sleeping ? 0.04 : this.tailWagBoost > 0 ? 0.50 : this.isMoving ? 0.32 : 0.14;
+    const wagAmp = this.sleeping ? 0.04 : this.tailWagBoost > 0 ? 0.48 : this.isMoving ? 0.30 : 0.14;
     this.tailRoot.rotation.y = Math.sin(this.time * wagSpeed) * wagAmp;
     this.tailTip.rotation.y = Math.sin(this.time * wagSpeed - 0.9) * wagAmp * 0.85;
 
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-      this.headGroup.rotation.z += Math.sin(this.time * 38) * 0.22 * (this.shakeTimer / 0.8);
+      this.headGroup.rotation.z += Math.sin(this.time * 38) * 0.20 * (this.shakeTimer / 0.8);
     }
 
     if (this.earWiggle <= 0.01 && Math.random() < 0.006) this.earWiggle = 0.7;
-    const lBase = this.leftEar.userData.baseRotZ ?? 0.34;
-    const rBase = this.rightEar.userData.baseRotZ ?? -0.34;
+    const lBase = this.leftEar.userData.baseRotZ ?? 0.32;
+    const rBase = this.rightEar.userData.baseRotZ ?? -0.32;
     if (this.earWiggle > 0.01) {
       this.earWiggle = Math.max(0, this.earWiggle - dt * 2.6);
-      const wig = Math.sin(this.time * 28) * 0.24 * this.earWiggle;
+      const wig = Math.sin(this.time * 28) * 0.22 * this.earWiggle;
       this.leftEar.rotation.z = lBase + wig;
       this.rightEar.rotation.z = rBase - wig;
     } else {
@@ -1441,21 +1617,22 @@ export class CapybaraActor {
   }
 
   getHeadWorldPosition() {
-    const v = new THREE.Vector3(0, 0.36, 0.14);
+    const v = new THREE.Vector3(0, 0.32, 0.18);
     return this.headGroup.localToWorld(v);
   }
 
   dispose() {
+    this.bodyGeo.dispose();
+    for (const l of [...this.frontLegs, ...this.backLegs]) {
+      l.legGeo.dispose();
+    }
     this.furMat.dispose();
-    this.legUpperMat.dispose();
-    this.legLowerMat.dispose();
     this.pawTipMat.dispose();
     this.nailMat.dispose();
     this.tailMat.dispose();
     this.earOuterMat.dispose();
     this.earInnerMat.dispose();
     this.eyelidMat.dispose();
-    this.jawMat.dispose();
     this.lineMat.dispose();
     this.eyeGlossMat.dispose();
     this.cheekMat.dispose();
