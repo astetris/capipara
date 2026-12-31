@@ -1,23 +1,23 @@
 import * as THREE from 'three';
-import { GAME_META } from './core/config.js?v=1.9.0';
-import { getStageLabel, store } from './core/state.js?v=1.9.0';
-import { sound } from './core/sound.js?v=1.9.0';
-import { createRendererAndScene } from './graphics/scene.js?v=1.9.0';
-import { CameraRig } from './graphics/camera.js?v=1.9.0';
-import { LightingRig } from './graphics/lighting.js?v=1.9.0';
-import { EffectsManager } from './graphics/effects.js?v=1.9.0';
-import { HomeWorld } from './world/homeScene.js?v=1.9.0';
-import { CafeWorld } from './world/cafeScene.js?v=1.9.0';
-import { ParkWorld } from './world/parkScene.js?v=1.9.0';
+import { GAME_META } from './core/config.js?v=1.9.1';
+import { getStageLabel, store } from './core/state.js?v=1.9.1';
+import { sound } from './core/sound.js?v=1.9.1';
+import { createRendererAndScene } from './graphics/scene.js?v=1.9.1';
+import { CameraRig } from './graphics/camera.js?v=1.9.1';
+import { LightingRig } from './graphics/lighting.js?v=1.9.1';
+import { EffectsManager } from './graphics/effects.js?v=1.9.1';
+import { HomeWorld } from './world/homeScene.js?v=1.9.1';
+import { CafeWorld } from './world/cafeScene.js?v=1.9.1';
+import { ParkWorld } from './world/parkScene.js?v=1.9.1';
 import {
   explorePark,
   petCapybara,
   tickRealTimeCare,
   toggleBath,
   toggleSleep,
-} from './gameplay/care.js?v=1.9.0';
-import { cafeSim } from './gameplay/cafeSim.js?v=1.9.0';
-import { SnackTossGame } from './gameplay/snackGame.js?v=1.9.0';
+} from './gameplay/care.js?v=1.9.1';
+import { cafeSim } from './gameplay/cafeSim.js?v=1.9.1';
+import { SnackTossGame } from './gameplay/snackGame.js?v=1.9.1';
 import {
   getCurrentUser,
   initAuth,
@@ -26,12 +26,12 @@ import {
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
-} from './firebase/auth.js?v=1.9.0';
-import { getFirebaseContext } from './firebase/client.js?v=1.9.0';
-import { presenceManager } from './firebase/presence.js?v=1.9.0';
-import { syncManager } from './firebase/sync.js?v=1.9.0';
-import { initModalChrome, openModal, showToast } from './ui/modal.js?v=1.9.0';
-import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=1.9.0';
+} from './firebase/auth.js?v=1.9.1';
+import { getFirebaseContext } from './firebase/client.js?v=1.9.1';
+import { presenceManager } from './firebase/presence.js?v=1.9.1';
+import { syncManager } from './firebase/sync.js?v=1.9.1';
+import { initModalChrome, openModal, showToast } from './ui/modal.js?v=1.9.1';
+import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=1.9.1';
 import {
   openAccountModal,
   openCapyDetailModal,
@@ -43,13 +43,13 @@ import {
   openShopModal,
   openUpgradeModal,
   openVisitCafesModal,
-} from './ui/modalsUI.js?v=1.9.0';
-import { openMiniGameHub } from './ui/miniGamesUI.js?v=1.9.0';
-import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=1.9.0';
-import { initPhotoMode } from './ui/photoMode.js?v=1.9.0';
-import { checkAppUpdate } from './ui/updateModal.js?v=1.9.0';
-import { bindInstallButtons } from './ui/pwaInstall.js?v=1.9.0';
-import { initAdminDashboard } from './admin/adminUI.js?v=1.9.0';
+} from './ui/modalsUI.js?v=1.9.1';
+import { openMiniGameHub } from './ui/miniGamesUI.js?v=1.9.1';
+import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=1.9.1';
+import { initPhotoMode } from './ui/photoMode.js?v=1.9.1';
+import { checkAppUpdate } from './ui/updateModal.js?v=1.9.1';
+import { bindInstallButtons } from './ui/pwaInstall.js?v=1.9.1';
+import { initAdminDashboard } from './admin/adminUI.js?v=1.9.1';
 
 
 function withTimeout(promise, ms, fallback = null) {
@@ -103,6 +103,7 @@ async function bootstrap() {
   const { renderer, scene, resize, setQuality } = createRendererAndScene(canvas);
   const cameraRig = new CameraRig(canvas);
   window.__capiparaCamera = cameraRig.camera;
+  window.__capiparaSound = sound;
   const lightingRig = new LightingRig(scene);
   const effects = new EffectsManager(scene);
 
@@ -310,22 +311,51 @@ async function bootstrap() {
 
     const hits = raycaster.intersectObjects(activeWorld.getPickableMeshes(), false);
     if (!hits.length) {
-      // TAP_GROUND_CALL_V161: 地面をタップすると選択中のカピバラがそこまで走ってくる！
+      // TAP_BATH_V191: 温泉タップでそのまま入浴、地面タップでそこまで走ってくる！
       if (state.activeScene === 'home' || state.activeScene === 'park') {
+        const sel = store.getSelectedCapy();
+        const actor = sel
+          ? (state.activeScene === 'park' ? parkWorld.getActor(sel.id) : homeWorld.getActor(sel.id))
+          : null;
+
+        // 1. おうちシーンで温泉をタップしたか判定（湯面高さ y=0.62 と地面の両方で広く判定）
+        if (state.activeScene === 'home' && sel && actor) {
+          const bathPos = homeWorld.getBathPosition?.();
+          if (bathPos) {
+            const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.62);
+            const wPt = new THREE.Vector3();
+            const gPt = new THREE.Vector3();
+            const hitWater = raycaster.ray.intersectPlane(waterPlane, wPt)
+              && Math.hypot(wPt.x - bathPos.x, wPt.z - bathPos.z) <= 1.58;
+            const hitBase = raycaster.ray.intersectPlane(groundPlane, gPt)
+              && Math.hypot(gPt.x - bathPos.x, gPt.z - bathPos.z) <= 1.68;
+            if (hitWater || hitBase) {
+              const res = homeWorld.sendCapyToBath?.(sel.id);
+              if (res === 'heading') {
+                sound.playPop();
+                effects.spawnBurst('heart', new THREE.Vector3(bathPos.x, 0.9, bathPos.z), 4);
+                showToast(`♨️ ${sel.name}が温泉に向かってるよ！`);
+              } else if (res === 'already') {
+                sound.playSplash();
+                effects.spawnBurst('heart', new THREE.Vector3(bathPos.x, 1.0, bathPos.z), 4);
+                showToast(`♨️ ${sel.name}は気持ちよさそうに温まってるよ！`);
+              } else if (res === 'sleeping') {
+                showToast(`💤 ${sel.name}はすやすや眠っているよ`);
+              }
+              return;
+            }
+          }
+        }
+
+        // 2. 地面タップ呼び寄せ（自律入浴中なら自動で温泉から上がって走ってくる！）
         const pt = new THREE.Vector3();
         if (raycaster.ray.intersectPlane(groundPlane, pt)) {
           const lim = state.activeScene === 'park' ? 5.2 : 3.4;
-          if (Math.hypot(pt.x, pt.z) <= lim) {
-            const sel = store.getSelectedCapy();
-            const actor = sel
-              ? (state.activeScene === 'park' ? parkWorld.getActor(sel.id) : homeWorld.getActor(sel.id))
-              : null;
-            if (actor && !actor.inBath && !actor.sleeping) {
-              actor.setMoveTarget(pt.x, pt.z, 1.12, true);
-              actor.triggerHop?.(0.14);
-              effects.spawnBurst('sparkle', new THREE.Vector3(pt.x, 0.25, pt.z), 4);
-              sound.playPop();
-            }
+          if (Math.hypot(pt.x, pt.z) <= lim && actor && !actor.inBath && !actor.sleeping) {
+            actor.setMoveTarget(pt.x, pt.z, 1.12, true);
+            actor.triggerHop?.(0.14);
+            effects.spawnBurst('sparkle', new THREE.Vector3(pt.x, 0.25, pt.z), 4);
+            sound.playPop();
           }
         }
       }

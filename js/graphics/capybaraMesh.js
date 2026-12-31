@@ -493,6 +493,9 @@ export class CapybaraActor {
     this.isMoving = false;
     this.moveSpeed = 0.84;
     this.inBath = false;
+    this.autoBath = false;
+    this.bathCancelRequested = false;
+    this.pendingMoveAfterBath = null;
     this.sleeping = false;
     this.currentExpression = 'normal';
 
@@ -748,7 +751,7 @@ export class CapybaraActor {
   }
 
   triggerHop(strength = 0.22) {
-    if (this.inBath) return;
+    if (this.inBath || this.autoBath) return;
     this.hopVel = Math.max(this.hopVel, strength * 13.5);
     this.squishVel = -0.18;
     this.earWiggle = 0.95;
@@ -760,7 +763,7 @@ export class CapybaraActor {
     this.petBlissTimer = 2.6;
     this.earWiggle = 1.0;
     this.tailWagBoost = 2.6;
-    if (!this.inBath && !this.sleeping && this.posture === 'stand') {
+    if (!this.inBath && !this.autoBath && !this.sleeping && this.posture === 'stand') {
       this.hopVel = Math.max(this.hopVel, 2.2);
     }
   }
@@ -969,6 +972,14 @@ export class CapybaraActor {
 
   setMoveTarget(x, z, speed = 0.84, force = false) {
     if (!force && this.manualPostureTimer > 0) return;
+    if (this.autoBath) {
+      if (force) {
+        this.manualPostureTimer = 0;
+        this.pendingMoveAfterBath = { x, z, speed };
+        this.bathCancelRequested = true;
+      }
+      return;
+    }
     if (force) this.manualPostureTimer = 0;
     this.posture = 'stand';
     this.moveSpeed = speed;
@@ -986,6 +997,7 @@ export class CapybaraActor {
   update(dt) {
     this.time += dt;
     const k = Math.min(1, dt * 7.2);
+    const bathing = this.inBath || this.autoBath;
 
     if (this.manualPostureTimer > 0) {
       this.manualPostureTimer = Math.max(0, this.manualPostureTimer - dt);
@@ -1000,7 +1012,7 @@ export class CapybaraActor {
     if (this.petBlissTimer > 0) this.petBlissTimer = Math.max(0, this.petBlissTimer - dt);
     if (this.tailWagBoost > 0) this.tailWagBoost = Math.max(0, this.tailWagBoost - dt);
 
-    if (this.sleeping || this.inBath || this.posture === 'stretch' || this.currentExpression === 'blissful' || this.currentExpression === 'sleep' || this.isBlinking) {
+    if (this.sleeping || bathing || this.posture === 'stretch' || this.currentExpression === 'blissful' || this.currentExpression === 'sleep' || this.isBlinking) {
       this._applyEyeExpression('closed');
     } else if (this.petBlissTimer > 0 || this.currentExpression === 'happy' || this.currentExpression === 'sparkle') {
       this._applyEyeExpression('happy');
@@ -1036,7 +1048,7 @@ export class CapybaraActor {
 
     // 3. 移動
     this.isMoving = false;
-    if (this.hasTarget && !this.inBath && !this.sleeping) {
+    if (this.hasTarget && !bathing && !this.sleeping) {
       const dx = this.targetPos.x - this.root.position.x;
       const dz = this.targetPos.z - this.root.position.z;
       const dist = Math.hypot(dx, dz);
@@ -1070,9 +1082,9 @@ export class CapybaraActor {
     }
 
     // 5. 全身28関節のポーズブレンド（立ち / お座り / 香箱伏せ / のび〜 / 入浴 / 歩行）
-    const wantSit = !this.isMoving && !this.inBath && !this.sleeping && this.posture === 'sit' ? 1 : 0;
-    const wantLie = !this.isMoving && !this.inBath && (this.sleeping || this.posture === 'lie') ? 1 : 0;
-    const wantStretch = !this.isMoving && !this.inBath && !this.sleeping && this.posture === 'stretch' ? 1 : 0;
+    const wantSit = !this.isMoving && !bathing && !this.sleeping && this.posture === 'sit' ? 1 : 0;
+    const wantLie = !this.isMoving && !bathing && (this.sleeping || this.posture === 'lie') ? 1 : 0;
+    const wantStretch = !this.isMoving && !bathing && !this.sleeping && this.posture === 'stretch' ? 1 : 0;
 
     this.sitBlend += (wantSit - this.sitBlend) * Math.min(1, dt * 3.8);
     this.lieBlend += (wantLie - this.lieBlend) * Math.min(1, dt * 3.4);
@@ -1102,7 +1114,7 @@ export class CapybaraActor {
     const restBackL = -0.36;
     const restBackA = 0.16;
 
-    if (this.inBath) {
+    if (bathing) {
       const bathFloatY = 0.04 - (sc - 0.78) * 0.40;
       this.rig.position.y = bathFloatY + Math.sin(this.time * 1.2) * 0.02;
       this.pelvisGroup.rotation.set(0, 0, Math.sin(this.time * 0.75) * 0.022);
