@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.9.2',
+  version: '2.0.0',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v1.9.2公開！温泉へのジャンプ入浴を完全修正＆「🪑 座る」ボタンを追加しました♨️🍊',
+  announcement: 'v2.0.0大型アプデ！四季の3D景色(桜/ひまわり/紅葉/雪)＆フレンドおうち3D訪問に対応🌸❄️🤝',
   maintenanceMode: false,
 };

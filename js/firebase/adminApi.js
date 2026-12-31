@@ -1,9 +1,9 @@
-import { GAME_META, GLOBAL_EVENT_DEFAULTS } from '../core/config.js?v=1.9.2';
-import { store } from '../core/state.js?v=1.9.2';
-import { getCurrentUser, isAdminUser } from './auth.js?v=1.9.2';
-import { getFirebaseContext, isCloudMode } from './client.js?v=1.9.2';
-import { isPlayerCurrentlyOnline } from './presence.js?v=1.9.2';
-import { syncManager } from './sync.js?v=1.9.2';
+import { GAME_META, GLOBAL_EVENT_DEFAULTS } from '../core/config.js?v=2.0.0';
+import { store } from '../core/state.js?v=2.0.0';
+import { getCurrentUser, isAdminUser } from './auth.js?v=2.0.0';
+import { getFirebaseContext, isCloudMode } from './client.js?v=2.0.0';
+import { isPlayerCurrentlyOnline } from './presence.js?v=2.0.0';
+import { syncManager } from './sync.js?v=2.0.0';
 
 const LS_DB_USERS = `${GAME_META.storagePrefix}db_users`;
 const LS_DB_GLOBAL = `${GAME_META.storagePrefix}db_global_config`;
@@ -124,6 +124,8 @@ export async function updateGlobalConfig(partial) {
   }
 
   store.setGlobalConfig(next);
+  window.__capiparaAdminSeason = next.seasonEvent || 'auto';
+  window.__capiparaSeason?.forceRetint?.();
   return { ok: true, config: next, message: '全体設定（お知らせ・倍率・季節イベント）を反映しました！' };
 }
 

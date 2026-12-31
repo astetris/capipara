@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=1.9.2';
-import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=1.9.2';
-import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=1.9.2';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.0.0';
+import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=2.0.0';
+import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=2.0.0';
 
 
 function createHomeSignTexture() {
@@ -312,7 +312,14 @@ export class HomeWorld {
 
   update(dt, lockWander = false) {
     if (!this.active) return;
-    this.time += dt;
+    
+    if (window.__capiparaVisit?.active) {
+      window.__capiparaVisit.update(dt);
+      window.__capiparaSeason?.update?.(dt, window.__capiparaVisit.group, null, true);
+      return;
+    }
+    window.__capiparaSeason?.update?.(dt, this.group, this.furnitureNodes, true);
+this.time += dt;
 
     // ゆずのぷかぷか揺れ＆湯気パーティクル
     const bathNode = this.furnitureNodes.bath;

@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/main.css?v=1.9.2" />
-  <link rel="stylesheet" href="./css/admin.css?v=1.9.2" />
+  <link rel="stylesheet" href="./css/main.css?v=2.0.0" />
+  <link rel="stylesheet" href="./css/admin.css?v=2.0.0" />
   <script type="importmap">
     {
       "imports": {
@@ -37,7 +37,7 @@
       <div class="progress-track">
         <div class="progress-fill" id="loading-bar" style="width: 15%"></div>
       </div>
-      <div class="version-pill" id="loading-version">v1.9.2</div>
+      <div class="version-pill" id="loading-version">v2.0.0</div>
     </div>
   </div>
 
@@ -72,7 +72,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="title-version-label">カピバラのパラダイス v1.9.2</span>
+        <span id="title-version-label">カピバラのパラダイス v2.0.0</span>
         <button id="btn-title-admin" class="text-link">管理者入口</button>
       </div>
     </div>
@@ -128,7 +128,9 @@
             🎁<span id="inbox-dot" class="badge-dot hidden"></span>
           </button>
           <button id="btn-open-account" class="circle-btn" title="アカウント＆設定">👤</button>
-          <button id="btn-open-admin" class="circle-btn admin-only hidden" title="管理者ページ">⚙️</button>
+          <button id="btn-season-toggle" class="circle-btn" title="季節の景色切替">❄️</button>
+      <button id="btn-open-friends" class="circle-btn" title="フレンドのおうち訪問">🤝</button>
+      <button id="btn-open-admin" class="circle-btn admin-only hidden" title="管理者ページ">⚙️</button>
         </div>
       </div>
     </header>
@@ -319,7 +321,7 @@
               await Promise.all(rs.map((r) => r.unregister()));
             }
           } catch (e) {}
-          location.replace(location.pathname + '?v=1.9.2&r=' + Date.now());
+          location.replace(location.pathname + '?v=2.0.0&r=' + Date.now());
         };
         card.appendChild(btn);
       }
@@ -344,10 +346,83 @@
       }
     }, 5000);
 
-    import('./js/main.js?v=1.9.2').catch((err) => {
+    import('./js/main.js?v=2.0.0').catch((err) => {
       console.error('[Module Import Error]', err);
       showBootError('読込エラー: ' + (err?.message || String(err)));
     });
   </script>
+
+  <!-- v2.0.0 フレンド訪問中バナー -->
+  <div id="visit-banner" class="visit-banner hidden">
+    <div id="visit-banner-title" class="visit-banner-title">🏡 フレンドのおうちを訪問中</div>
+    <div class="visit-banner-actions">
+      <button id="btn-visit-gift" class="clay-btn btn-primary sm">🎁 おみやげ (+20G)</button>
+      <button id="btn-visit-return" class="clay-btn btn-secondary sm">🏠 帰宅する</button>
+    </div>
+  </div>
+
+  <!-- v2.0.0 フレンド・訪問モーダル -->
+  <div id="friend-visit-modal" class="fv-overlay hidden">
+    <div class="fv-shell">
+      <div class="fv-header">
+        <h3>🤝 フレンド・おうち訪問</h3>
+        <button id="btn-visit-close-modal" class="clay-btn btn-secondary sm">とじる</button>
+      </div>
+      <div id="friend-visit-body" class="fv-body"></div>
+    </div>
+  </div>
+
+  <style>
+    .visit-banner {
+      position: fixed; top: 74px; left: 50%; transform: translateX(-50%);
+      z-index: 45; width: min(92vw, 420px);
+      background: rgba(255, 250, 240, 0.96); border: 2px solid #e7c28e;
+      border-radius: 18px; padding: 10px 14px;
+      box-shadow: 0 8px 22px rgba(74, 46, 20, 0.18);
+      display: flex; flex-direction: column; gap: 8px; align-items: center;
+    }
+    .visit-banner.hidden, .fv-overlay.hidden { display: none !important; }
+    .visit-banner-title { font-weight: 800; color: #5b3a22; font-size: 14px; }
+    .visit-banner-actions { display: flex; gap: 8px; }
+    .fv-overlay {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(45, 28, 14, 0.55); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .fv-shell {
+      width: min(94vw, 460px); max-height: 82vh; overflow: hidden;
+      background: #fff9ef; border-radius: 24px; border: 2px solid #edd4b2;
+      box-shadow: 0 18px 40px rgba(40, 24, 10, 0.28);
+      display: flex; flex-direction: column;
+    }
+    .fv-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid #f0dec6;
+    }
+    .fv-header h3 { margin: 0; color: #5a3820; font-size: 16px; }
+    .fv-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .fv-mycode {
+      background: #fdf0db; border-radius: 14px; padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; color: #5b3a22;
+    }
+    .fv-search-row { display: flex; gap: 8px; }
+    .fv-search-row input {
+      flex: 1; border: 1.5px solid #e2c59f; border-radius: 12px; padding: 8px 10px;
+      background: #fff; font-size: 13px; color: #4a2e18;
+    }
+    .fv-sec-title { margin: 6px 0 2px; font-size: 13px; color: #7a5438; }
+    .fv-empty { margin: 4px 0; font-size: 12px; color: #9a7b62; }
+    .fv-card {
+      background: #fff; border: 1.5px solid #f0dfc8; border-radius: 16px;
+      padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .fv-name { font-weight: 700; color: #4f311b; font-size: 14px; }
+    .fv-badge {
+      background: #ffd77a; color: #5c3a14; font-size: 10px; padding: 2px 6px;
+      border-radius: 99px; margin-left: 4px;
+    }
+    .fv-sub { font-size: 11px; color: #8c6a4f; margin-top: 2px; }
+    .fv-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  </style>
 </body>
 </html>

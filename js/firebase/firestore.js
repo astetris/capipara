@@ -1,6 +1,6 @@
-import { GAME_META, GLOBAL_EVENT_DEFAULTS } from '../core/config.js?v=1.9.2';
-import { createDefaultState } from '../core/state.js?v=1.9.2';
-import { getFirebaseContext, isCloudMode } from './client.js?v=1.9.2';
+import { GAME_META, GLOBAL_EVENT_DEFAULTS } from '../core/config.js?v=2.0.0';
+import { createDefaultState } from '../core/state.js?v=2.0.0';
+import { getFirebaseContext, isCloudMode } from './client.js?v=2.0.0';
 
 const LS_DB_USERS = `${GAME_META.storagePrefix}db_users`;
 const LS_DB_CAFES = `${GAME_META.storagePrefix}db_public_cafes`;
@@ -123,7 +123,26 @@ export async function saveUserSave(uid, state, userMeta = {}) {
     const { doc, setDoc } = ctx.sdk.fsMod;
     await Promise.all([
       setDoc(doc(ctx.db, 'users', uid), payload, { merge: true }),
-      setDoc(doc(ctx.db, 'publicCafes', uid), publicSummary, { merge: true }),
+      setDoc(doc(ctx.db, 'publicCafes', uid), Object.assign({}, publicSummary, (() => {
+        try {
+          const st = window.__capiparaStore?.getState?.();
+          if (!st) return {};
+          return {
+            homeCapybaras: (st.capybaras || []).slice(0, 6).map((c) => ({
+              id: c.id,
+              name: c.name || 'カピバラ',
+              coatId: c.coatId || 'classic',
+              stage: c.stage || 'young',
+              accessoryId: c.accessoryId || 'none',
+              gender: c.gender || 'male',
+            })),
+            homeFurniture: st.placedFurniture || st.home?.furniture || st.furniture || {},
+            updatedAt: Date.now(),
+          };
+        } catch {
+          return {};
+        }
+      })()), { merge: true }),
     ]);
     return true;
   }
@@ -319,4 +338,57 @@ export function importTransferCode(code) {
     throw new Error('セーブデータが破損しています。');
   }
   return parsed;
+}
+
+
+// --- v2.0.0 フレンドおうち訪問用API (publicCafes再利用で既存Firestoreルールに完全適合) ---
+export async function fetchVisitableHomes() {
+  try {
+    const ctx = getFirebaseContext();
+    if (!ctx || !ctx.db || !ctx.sdk?.fsMod) return [];
+    const { collection, getDocs, query, limit } = ctx.sdk.fsMod;
+    const snap = await getDocs(query(collection(ctx.db, 'publicCafes'), limit(40)));
+    const list = [];
+    snap.forEach((d) => {
+      const data = d.data() || {};
+      list.push({ uid: d.id, ...data });
+    });
+    list.sort((a, b) => (b.updatedAt || b.likes || 0) - (a.updatedAt || a.likes || 0));
+    return list;
+  } catch (err) {
+    console.warn('[Visit] 公開おうち一覧取得失敗:', err);
+    return [];
+  }
+}
+
+export async function fetchHomeByCode(codeOrUid) {
+  const clean = (codeOrUid || '').trim();
+  if (!clean) return null;
+  const all = await fetchVisitableHomes();
+  const exact = all.find((h) => h.uid === clean || h.uid.toLowerCase().startsWith(clean.toLowerCase()));
+  if (exact) return exact;
+  try {
+    const ctx = getFirebaseContext();
+    if (!ctx || !ctx.db || !ctx.sdk?.fsMod) return null;
+    const { doc, getDoc } = ctx.sdk.fsMod;
+    const snap = await getDoc(doc(ctx.db, 'publicCafes', clean));
+    if (snap.exists()) return { uid: snap.id, ...(snap.data() || {}) };
+  } catch {}
+  return null;
+}
+
+export async function sendVisitHeart(targetUid) {
+  if (!targetUid || targetUid.startsWith('npc_')) return true;
+  try {
+    const ctx = getFirebaseContext();
+    if (!ctx || !ctx.db || !ctx.sdk?.fsMod) return false;
+    const { doc, updateDoc, increment } = ctx.sdk.fsMod;
+    await updateDoc(doc(ctx.db, 'publicCafes', targetUid), {
+      likes: increment(1),
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Visit] いいね送信失敗:', err);
+    return false;
+  }
 }
