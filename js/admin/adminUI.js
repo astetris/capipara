@@ -1,20 +1,20 @@
-import { ADMIN_CONFIG, GAME_META } from '../core/config.js?v=2.2.2';
-import { store } from '../core/state.js?v=2.2.2';
-import { FOOD_CATALOG } from '../world/catalogData.js?v=2.2.2';
+import { ADMIN_CONFIG, GAME_META } from '../core/config.js?v=2.3.0';
+import { store } from '../core/state.js?v=2.3.0';
+import { FOOD_CATALOG } from '../world/catalogData.js?v=2.3.0';
 import {
   getCurrentUser,
   isAdminUser,
   lockAdminSession,
   tryUnlockAdminWithPasscode,
-} from '../firebase/auth.js?v=2.2.2';
+} from '../firebase/auth.js?v=2.3.0';
 import {
   getAdminOverview,
   grantSelfDebugCoins,
   sendGift,
   updateGlobalConfig,
-} from '../firebase/adminApi.js?v=2.2.2';
-import { formatRelativeTime, isPlayerCurrentlyOnline } from '../firebase/presence.js?v=2.2.2';
-import { escHtml, showToast } from '../ui/modal.js?v=2.2.2';
+} from '../firebase/adminApi.js?v=2.3.0';
+import { formatRelativeTime, isPlayerCurrentlyOnline } from '../firebase/presence.js?v=2.3.0';
+import { escHtml, showToast } from '../ui/modal.js?v=2.3.0';
 
 function formatDateTime(ts) {
   if (!ts) return '-';

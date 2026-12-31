@@ -1,22 +1,22 @@
-import { GAME_BALANCE } from '../core/config.js?v=2.2.2';
-import { sound } from '../core/sound.js?v=2.2.2';
-import { getGenderMeta, getStageLabel, store } from '../core/state.js?v=2.2.2';
-import { COAT_VARIETIES, PERSONALITIES, getCatalogItem } from '../world/catalogData.js?v=2.2.2';
+import { GAME_BALANCE } from '../core/config.js?v=2.3.0';
+import { sound } from '../core/sound.js?v=2.3.0';
+import { getGenderMeta, getStageLabel, store } from '../core/state.js?v=2.3.0';
+import { COAT_VARIETIES, PERSONALITIES, getCatalogItem } from '../world/catalogData.js?v=2.3.0';
 import {
   BREED_FEE,
   breedCapybaras,
   getBreedCooldownRemainSec,
   previewBreedingOdds,
-} from '../gameplay/breeding.js?v=2.2.2';
-import { cafeSim } from '../gameplay/cafeSim.js?v=2.2.2';
+} from '../gameplay/breeding.js?v=2.3.0';
+import { cafeSim } from '../gameplay/cafeSim.js?v=2.3.0';
 import {
   cancelTradeListing,
   claimCompletedTrade,
   createTradeListing,
   executeTrade,
   listTrades,
-} from '../firebase/tradeApi.js?v=2.2.2';
-import { closeModal, escHtml, openModal, showToast } from './modal.js?v=2.2.2';
+} from '../firebase/tradeApi.js?v=2.3.0';
+import { closeModal, escHtml, openModal, showToast } from './modal.js?v=2.3.0';
 
 function renderGenderBadge(gender) {
   const g = getGenderMeta(gender);

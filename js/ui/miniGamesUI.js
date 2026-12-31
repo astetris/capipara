@@ -1,8 +1,8 @@
-import { sound } from '../core/sound.js?v=2.2.2';
-import { clamp, getStageLabel, store } from '../core/state.js?v=2.2.2';
-import { ACCESSORIES, FOOD_CATALOG, FURNITURE_CATALOG, getCatalogItem } from '../world/catalogData.js?v=2.2.2';
-import { capyRace } from '../gameplay/capyRace.js?v=2.2.2';
-import { closeModal, escHtml, openModal, showToast } from './modal.js?v=2.2.2';
+import { sound } from '../core/sound.js?v=2.3.0';
+import { clamp, getStageLabel, store } from '../core/state.js?v=2.3.0';
+import { ACCESSORIES, FOOD_CATALOG, FURNITURE_CATALOG, getCatalogItem } from '../world/catalogData.js?v=2.3.0';
+import { capyRace } from '../gameplay/capyRace.js?v=2.3.0';
+import { closeModal, escHtml, openModal, showToast } from './modal.js?v=2.3.0';
 
 /**
  * 全ミニゲームの総合ハブ画面（報酬タイプ別に分かりやすく選択）

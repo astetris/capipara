@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '2.2.2',
+  version: '2.3.0',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v2.2.2公開！未読なし時のギフト赤点非表示＆既読プレゼント削除ボタンを追加しました🎁✨',
+  announcement: 'v2.3.0公開！極点シワ＆木目ゼロの本格3Dスカルプト造形＆立体ぷっくり上唇カピバラへ大進化🍊✨',
   maintenanceMode: false,
 };
