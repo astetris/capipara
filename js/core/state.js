@@ -1,5 +1,5 @@
-import { GAME_BALANCE, GAME_META, GLOBAL_EVENT_DEFAULTS } from './config.js?v=1.6.1';
-import { COAT_VARIETIES, PERSONALITIES } from '../world/catalogData.js?v=1.6.1';
+import { GAME_BALANCE, GAME_META, GLOBAL_EVENT_DEFAULTS } from './config.js?v=1.7.0';
+import { COAT_VARIETIES, PERSONALITIES } from '../world/catalogData.js?v=1.7.0';
 
 export function createCapybara({
   name = 'ゆずまる',
