@@ -482,8 +482,10 @@ class UltraGraphicsEngine {
       this.sky = createSkyDome();
       this.scene.add(this.sky.mesh);
       this.scene.fog = new THREE.FogExp2(0xdcebf4, 0.0155);
-      // 既存の単色背景を消してスカイドームを見せる
-      this.scene.background = null;
+      // lighting.js の setHex() 互換のため THREE.Color を維持（スカイドームがその手前に描画される）
+      if (!this.scene.background || !this.scene.background.isColor) {
+        this.scene.background = new THREE.Color(0xdeedf5);
+      }
 
       // 既存ライトの影解像度を2048px＆自然バイアスへ強化
       this.scene.traverse((obj) => {
@@ -719,8 +721,16 @@ class UltraGraphicsEngine {
     u.uStarAlpha.value = starA;
     u.uSunDir.value.set(Math.cos(sunAz) * Math.cos(sunEl), Math.sin(sunEl), -Math.sin(sunAz) * Math.cos(sunEl)).normalize();
 
-    if (this.scene?.fog) {
+    if (this.scene?.fog?.color) {
       this.scene.fog.color.copy(fogCol);
+    }
+    if (this.scene?.background?.isColor) {
+      this.scene.background.copy(hor);
+    }
+    const cam = window.__capiparaCamera;
+    if (cam && cam.far < 180) {
+      cam.far = 220;
+      cam.updateProjectionMatrix();
     }
 
     // 全水面シェーダーへ空と太陽の色を同期

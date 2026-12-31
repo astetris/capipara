@@ -1,11 +1,9 @@
 {
-  "version": "2.2.0",
-  "codename": "Ultra PBR Graphics, Fur Sheen & GLSL Water/Sky",
+  "version": "2.2.1",
+  "codename": "Ultra Graphics Boot Hotfix",
   "releaseDate": "2026-12-31",
   "notes": [
-    "物理ファーシェーダー(sheen)・1024px毛流れノーマルマップ・潤みクリアコート立体眼球でカピバラを超リアルCG化",
-    "ACESFilmicトーンマッピング・動的IBL環境反射・360°GLSL大気スカイドーム＆星空を導入",
-    "全建築・家具・地面へ木/瓦/レンガ/畳/石/芝/土のPBRノーマルマップを自動適用",
-    "温泉と池の水面をGLSL波紋＆フレネル反射シェーダーへ刷新し、風にそよぐ1,800株の3D草むらを追加"
+    "v2.2.0で発生していた起動エラー(null.setHex)を修正",
+    "スカイドーム＆360°遠景の山並みが確実に表示されるようカメラ描画距離を最適化"
   ]
 }

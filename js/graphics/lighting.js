@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getLightingPalette } from '../core/clock.js?v=2.2.0';
+import { getLightingPalette } from '../core/clock.js?v=2.2.1';
 
 export class LightingRig {
   constructor(scene) {
@@ -55,9 +55,9 @@ export class LightingRig {
 
     const pal = getLightingPalette(decimalHour);
 
-    this.scene.background.setHex(pal.skyHex);
+    this.scene.background?.setHex(pal.skyHex);
     if (this.scene.fog) {
-      if (!window.__capiparaUltra) this.scene.fog.color.setHex(pal.fogHex);
+      if (!window.__capiparaUltra) this.scene.fog.color?.setHex(pal.fogHex);
     }
 
     this.hemiLight.color.setHex(pal.hemiSkyHex);
