@@ -1,9 +1,9 @@
 {
-  "version": "2.2.1",
-  "codename": "Ultra Graphics Boot Hotfix",
+  "version": "2.2.2",
+  "codename": "Smart Gift Badge & Clear Read Gifts",
   "releaseDate": "2026-12-31",
   "notes": [
-    "v2.2.0で発生していた起動エラー(null.setHex)を修正",
-    "スカイドーム＆360°遠景の山並みが確実に表示されるようカメラ描画距離を最適化"
+    "未読・未受取プレゼントが無い場合は🎁ボタンの赤い点を非表示にし、新着到着時のみ点灯するよう改善",
+    "プレゼント一覧の既読（受取済）項目に「🗑 消す」ボタンと「🧹 既読をすべて消す」ボタンを追加"
   ]
 }

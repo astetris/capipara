@@ -1,12 +1,12 @@
-import { GAME_BALANCE } from '../core/config.js?v=2.2.1';
-import { store } from '../core/state.js?v=2.2.1';
-import { isCloudMode } from './client.js?v=2.2.1';
+import { GAME_BALANCE } from '../core/config.js?v=2.2.2';
+import { store } from '../core/state.js?v=2.2.2';
+import { isCloudMode } from './client.js?v=2.2.2';
 import {
   fetchPendingGifts,
   loadUserSave,
   saveUserSave,
   subscribeGlobalConfig,
-} from './firestore.js?v=2.2.1';
+} from './firestore.js?v=2.2.2';
 
 class SyncManager {
   constructor() {
@@ -135,6 +135,7 @@ class SyncManager {
       for (const g of incoming) {
         if (s.receivedGiftIds.includes(g.id)) continue;
         s.receivedGiftIds.push(g.id);
+        window.__capiparaGiftInbox?.notifyNewGift?.(g.id);
         s.inbox.unshift({
           id: g.id,
           title: g.title || '運営からのプレゼント',

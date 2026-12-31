@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '2.2.1',
+  version: '2.2.2',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v2.2.0超リアル刷新！物理ファー＆潤み瞳カピバラ・GLSL空＆水面・PBR建築・風揺れ草むら実装✨🍊',
+  announcement: 'v2.2.2公開！未読なし時のギフト赤点非表示＆既読プレゼント削除ボタンを追加しました🎁✨',
   maintenanceMode: false,
 };
