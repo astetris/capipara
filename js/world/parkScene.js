@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.0.0';
-import { clayMat } from '../graphics/itemBuilders.js?v=2.0.0';
-import { COAT_VARIETIES, getCatalogItem } from './catalogData.js?v=2.0.0';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.1.0';
+import { clayMat } from '../graphics/itemBuilders.js?v=2.1.0';
+import { COAT_VARIETIES, getCatalogItem } from './catalogData.js?v=2.1.0';
 
 export class ParkWorld {
   constructor(parentScene, lightingRig, effects) {
@@ -351,7 +351,9 @@ export class ParkWorld {
   update(dt, lockWander = false) {
     if (!this.active) return;
     
-    window.__capiparaSeason?.update?.(dt, this.group, null, false);
+    
+    window.__capiparaDecor?.tick?.();
+window.__capiparaSeason?.update?.(dt, this.group, null, false);
 this.time += dt;
 
     // ネモフィラの花畑が春の風でそよそよ揺れる

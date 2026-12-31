@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '2.0.0',
+  version: '2.1.0',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v2.0.0大型アプデ！四季の3D景色(桜/ひまわり/紅葉/雪)＆フレンドおうち3D訪問に対応🌸❄️🤝',
+  announcement: 'v2.1.0公開！おうち(縁側＆室内窓)・カフェ(アーチ窓＆並木道)・公園(東屋＆観覧車)＋360°遠景を大幅進化🏡☕🌳',
   maintenanceMode: false,
 };

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capipara-cache-v2.0.0';
+const CACHE_NAME = 'capipara-cache-v2.1.0';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -14,24 +14,32 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const req = event.request;
+  const url = new URL(req.url);
+
+  // バージョン付きJS/CSS・version.json・外部CDN・非GETはSWが干渉せず直接ネットワークへ通す
   if (
-    event.request.method !== 'GET' ||
+    req.method !== 'GET' ||
+    url.origin !== self.location.origin ||
     url.pathname.endsWith('version.json') ||
-    url.origin !== self.location.origin
+    url.pathname.endsWith('.js') ||
+    url.searchParams.has('v')
   ) {
     return;
   }
 
   event.respondWith(
-    fetch(event.request, { cache: 'no-cache' })
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(req);
+        return cached || new Response('Offline', { status: 503 });
+      })
   );
 });

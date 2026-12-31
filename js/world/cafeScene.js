@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.0.0';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.1.0';
 import {
   buildCafeCounter,
   buildCafeTable,
   buildFurniture,
   buildGuestMesh,
   clayMat,
-} from '../graphics/itemBuilders.js?v=2.0.0';
-import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=2.0.0';
+} from '../graphics/itemBuilders.js?v=2.1.0';
+import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=2.1.0';
 
 // 最大6テーブル（12席）分の座標定義
 
@@ -409,7 +409,9 @@ export class CafeWorld {
 
   update(dt) {
     if (!this.active) return;
-    this.time += dt;
+    
+    window.__capiparaDecor?.tick?.();
+this.time += dt;
 
     // 足湯の湯気とゆず揺れ
     if (this.footBathNode) {

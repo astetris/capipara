@@ -124,11 +124,10 @@ function buildSeasonalProps(season) {
   g.name = 'capipara_season_props';
 
   const spots = [
-    { x: -4.4, z: -3.2, s: 1.05 },
-    { x:  4.5, z: -3.0, s: 1.10 },
-    { x: -4.9, z:  1.4, s: 0.92 },
-    { x:  4.9, z:  1.6, s: 0.96 },
-    { x:  0.0, z: -4.8, s: 1.12 },
+    { x: -4.9, z: -1.8, s: 1.00 },
+    { x:  4.9, z: -1.8, s: 1.04 },
+    { x: -4.8, z:  2.0, s: 0.92 },
+    { x:  4.8, z:  2.0, s: 0.96 },
   ];
 
   if (season === 'spring') {
@@ -212,7 +211,7 @@ function buildSeasonalProps(season) {
     const yuzuMat = makeMat(0xf6b225, 0.55);
 
     // 雪かぶりモミの木 3本
-    [spots[0], spots[1], spots[4]].forEach((p) => {
+    [spots[0], spots[1], spots[2], spots[3]].forEach((p) => {
       const pine = new THREE.Group();
       pine.position.set(p.x, 0, p.z);
       pine.scale.setScalar(p.s);
@@ -396,7 +395,7 @@ class SeasonSystem {
     const isExcluded = (obj) => {
       let cur = obj;
       while (cur && cur !== worldGroup) {
-        if (cur.userData?.capyId || furnitureSet.has(cur) || cur.name === 'capipara_season_props') return true;
+        if (cur.userData?.capyId || furnitureSet.has(cur) || (cur.name === 'capipara_season_props' || cur.name?.startsWith('capipara_decor'))) return true;
         cur = cur.parent;
       }
       return false;
