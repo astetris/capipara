@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '1.8.0',
+  version: '1.8.1',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v1.8.0公開！全身18関節（背骨・首・ひじひざ足首・下顎・2段しっぽ）で超しなやか＆ゆるかわ進化🍊✨',
+  announcement: 'v1.8.1公開！球体ボディを廃止し、スッキリ角丸スクエア＆18関節のカピバラさん風フォルムへ進化🍊',
   maintenanceMode: false,
 };
