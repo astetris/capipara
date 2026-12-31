@@ -1,11 +1,9 @@
 {
-  "version": "2.3.1",
-  "codename": "Seamless SkinnedMesh Capybara & Rich Fur Restored",
+  "version": "2.3.2",
+  "codename": "Zero-Flicker Onsen Soaking Fix",
   "releaseDate": "2026-12-31",
   "notes": [
-    "胴体・首・頭を1枚の連続SkinnedMesh(6ボーン)へ刷新し、段々になっていたつなぎ目を完全解消",
-    "4本足も各1本の連続SkinnedMesh(各4ボーン)へ変更し、人形関節の切れ目を除去",
-    "飛び出していた下顎パーツを廃止し、カピバラ本来のすっきりした口元へ修正",
-    "リアルで豊かな多層カピバラ毛並み＆ノーマルマップを自然な毛流れUVで復活"
+    "1秒ごとの同期処理で自律入浴中のカピバラが一瞬お風呂の外へ押し出されていたチカチカ現象を完全修正",
+    "自律入浴中にお顔が見やすい角度へゆっくり向くよう改善"
   ]
 }

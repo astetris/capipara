@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.3.1';
-import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=2.3.1';
-import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=2.3.1';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.3.2';
+import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=2.3.2';
+import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=2.3.2';
 
 
 function createHomeSignTexture() {
@@ -431,6 +431,10 @@ this.time += dt;
           // 湯船の中央にしっかりキープ（他処理からの位置上書きを完全防止）
           a.root.position.set(entry.bathSpot.x, 0, entry.bathSpot.z);
           a.autoBath = true;
+          let soakLookDiff = 0.42 - a.root.rotation.y;
+          while (soakLookDiff > Math.PI) soakLookDiff -= Math.PI * 2;
+          while (soakLookDiff < -Math.PI) soakLookDiff += Math.PI * 2;
+          a.root.rotation.y += soakLookDiff * Math.min(1, dt * 1.8);
           entry.bathTimer -= dt;
           entry.bathHeartTimer = (entry.bathHeartTimer ?? 3.0) - dt;
           if (entry.bathHeartTimer <= 0) {
@@ -571,3 +575,68 @@ this.time += dt;
     return 'heading';
   }
 }
+
+// SYNC_AUTOBATH_GUARD_V232: 1秒ごとのsync処理による自律入浴アクターの湯船外押し出し(チカチカ)を完全防止
+(function installAutoBathSyncGuard() {
+  const proto = HomeWorld.prototype;
+  for (const name of Object.getOwnPropertyNames(proto)) {
+    if (!/^sync/i.test(name)) continue;
+    const orig = proto[name];
+    if (typeof orig !== 'function') continue;
+
+    proto[name] = function wrappedSync(...args) {
+      const saved = [];
+      if (this.actors && typeof this.actors.entries === 'function') {
+        for (const [id, entry] of this.actors.entries()) {
+          const a = entry?.actor;
+          if (!a) continue;
+          if (!a.inBath && !a.sleeping && (a.autoBath || entry.bathState)) {
+            saved.push({
+              id,
+              x: a.root.position.x,
+              y: a.root.position.y,
+              z: a.root.position.z,
+              ry: a.root.rotation.y,
+              autoBath: a.autoBath,
+              bathState: entry.bathState,
+              bathSpot: entry.bathSpot,
+              bathRim: entry.bathRim,
+              bathJumpT: entry.bathJumpT,
+              bathStart: entry.bathStart,
+              bathTimer: entry.bathTimer,
+              bathForced: entry.bathForced,
+            });
+          }
+        }
+      }
+
+      try {
+        return orig.apply(this, args);
+      } finally {
+        for (const s of saved) {
+          const entry = this.actors?.get?.(s.id);
+          const a = entry?.actor;
+          if (!a) continue;
+          // 手動で「ゆず湯」ボタンや「寝る」がONに切り替わった場合はそちらを優先
+          if (a.inBath || a.sleeping) continue;
+
+          a.autoBath = s.autoBath;
+          entry.bathState = s.bathState;
+          entry.bathSpot = s.bathSpot;
+          entry.bathRim = s.bathRim;
+          entry.bathJumpT = s.bathJumpT;
+          entry.bathStart = s.bathStart;
+          entry.bathTimer = s.bathTimer;
+          entry.bathForced = s.bathForced;
+
+          if (entry.bathState === 'soaking' && entry.bathSpot) {
+            a.root.position.set(entry.bathSpot.x, 0, entry.bathSpot.z);
+          } else {
+            a.root.position.set(s.x, s.y, s.z);
+          }
+          a.root.rotation.y = s.ry;
+        }
+      }
+    };
+  }
+})();
