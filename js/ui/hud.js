@@ -1,9 +1,9 @@
-import { getRealTimeSnapshot } from '../core/clock.js?v=1.7.3';
-import { getGenderMeta, getStageLabel, store } from '../core/state.js?v=1.7.3';
-import { PERSONALITIES, getCatalogItem } from '../world/catalogData.js?v=1.7.3';
-import { cafeSim, getMaxSeats } from '../gameplay/cafeSim.js?v=1.7.3';
-import { getAchievementStatuses, getUnclaimedInboxCount } from '../gameplay/collection.js?v=1.7.3';
-import { isAdminUser } from '../firebase/auth.js?v=1.7.3';
+import { getRealTimeSnapshot } from '../core/clock.js?v=1.8.0';
+import { getGenderMeta, getStageLabel, store } from '../core/state.js?v=1.8.0';
+import { PERSONALITIES, getCatalogItem } from '../world/catalogData.js?v=1.8.0';
+import { cafeSim, getMaxSeats } from '../gameplay/cafeSim.js?v=1.8.0';
+import { getAchievementStatuses, getUnclaimedInboxCount } from '../gameplay/collection.js?v=1.8.0';
+import { isAdminUser } from '../firebase/auth.js?v=1.8.0';
 
 let dismissedAnnouncement = '';
 

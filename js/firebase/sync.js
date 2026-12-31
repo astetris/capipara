@@ -1,12 +1,12 @@
-import { GAME_BALANCE } from '../core/config.js?v=1.7.3';
-import { store } from '../core/state.js?v=1.7.3';
-import { isCloudMode } from './client.js?v=1.7.3';
+import { GAME_BALANCE } from '../core/config.js?v=1.8.0';
+import { store } from '../core/state.js?v=1.8.0';
+import { isCloudMode } from './client.js?v=1.8.0';
 import {
   fetchPendingGifts,
   loadUserSave,
   saveUserSave,
   subscribeGlobalConfig,
-} from './firestore.js?v=1.7.3';
+} from './firestore.js?v=1.8.0';
 
 class SyncManager {
   constructor() {
