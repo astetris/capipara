@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG } from '../core/config.js?v=2.1.0';
+import { FIREBASE_CONFIG } from '../core/config.js?v=2.2.0';
 
 const FB_VER = '10.14.1';
 

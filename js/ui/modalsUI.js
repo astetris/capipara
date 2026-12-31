@@ -1,7 +1,7 @@
-import { GAME_BALANCE, GAME_META } from '../core/config.js?v=2.1.0';
-import { resolveSeasonEvent } from '../core/clock.js?v=2.1.0';
-import { sound } from '../core/sound.js?v=2.1.0';
-import { getGenderMeta, getStageLabel, store } from '../core/state.js?v=2.1.0';
+import { GAME_BALANCE, GAME_META } from '../core/config.js?v=2.2.0';
+import { resolveSeasonEvent } from '../core/clock.js?v=2.2.0';
+import { sound } from '../core/sound.js?v=2.2.0';
+import { getGenderMeta, getStageLabel, store } from '../core/state.js?v=2.2.0';
 import {
   ACCESSORIES,
   CAFE_MENUS,
@@ -12,7 +12,7 @@ import {
   GUEST_PROFILES,
   PERSONALITIES,
   getCatalogItem,
-} from '../world/catalogData.js?v=2.1.0';
+} from '../world/catalogData.js?v=2.2.0';
 import {
   adoptCapybara,
   brushCapybara,
@@ -22,14 +22,14 @@ import {
   feedCapybara,
   renameCapybara,
   toggleSleep,
-} from '../gameplay/care.js?v=2.1.0';
-import { cafeSim, getUpgradeCost } from '../gameplay/cafeSim.js?v=2.1.0';
+} from '../gameplay/care.js?v=2.2.0';
+import { cafeSim, getUpgradeCost } from '../gameplay/cafeSim.js?v=2.2.0';
 import {
   claimAchievement,
   claimInboxItem,
   getAchievementStatuses,
   getCollectionSummary,
-} from '../gameplay/collection.js?v=2.1.0';
+} from '../gameplay/collection.js?v=2.2.0';
 import {
   getCurrentUser,
   isAdminUser,
@@ -37,19 +37,19 @@ import {
   linkGoogleProvider,
   logout,
   unlinkProvider,
-} from '../firebase/auth.js?v=2.1.0';
-import { getFirebaseContext, isCloudMode } from '../firebase/client.js?v=2.1.0';
+} from '../firebase/auth.js?v=2.2.0';
+import { getFirebaseContext, isCloudMode } from '../firebase/client.js?v=2.2.0';
 import {
   exportTransferCode,
   fetchPublicCafes,
   importTransferCode,
   likePublicCafe,
   resetUserSave,
-} from '../firebase/firestore.js?v=2.1.0';
-import { presenceManager } from '../firebase/presence.js?v=2.1.0';
-import { syncManager } from '../firebase/sync.js?v=2.1.0';
-import { closeModal, escHtml, openModal, showToast } from './modal.js?v=2.1.0';
-import { getInstallState, triggerPwaInstall } from './pwaInstall.js?v=2.1.0';
+} from '../firebase/firestore.js?v=2.2.0';
+import { presenceManager } from '../firebase/presence.js?v=2.2.0';
+import { syncManager } from '../firebase/sync.js?v=2.2.0';
+import { closeModal, escHtml, openModal, showToast } from './modal.js?v=2.2.0';
+import { getInstallState, triggerPwaInstall } from './pwaInstall.js?v=2.2.0';
 
 export function openShopModal(defaultTab = 'adopt', callbacks = {}) {
   let activeTab = defaultTab;

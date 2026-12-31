@@ -1,26 +1,27 @@
-import { initWorldDecor } from './world/worldDecor.js?v=2.1.0';
-import { initSeasonSystem } from './graphics/seasonSystem.js?v=2.1.0';
-import { initFriendVisit } from './world/friendVisit.js?v=2.1.0';
+import { initUltraGraphics } from './graphics/ultraGraphics.js?v=2.2.0';
+import { initWorldDecor } from './world/worldDecor.js?v=2.2.0';
+import { initSeasonSystem } from './graphics/seasonSystem.js?v=2.2.0';
+import { initFriendVisit } from './world/friendVisit.js?v=2.2.0';
 import * as THREE from 'three';
-import { GAME_META } from './core/config.js?v=2.1.0';
-import { getStageLabel, store } from './core/state.js?v=2.1.0';
-import { sound } from './core/sound.js?v=2.1.0';
-import { createRendererAndScene } from './graphics/scene.js?v=2.1.0';
-import { CameraRig } from './graphics/camera.js?v=2.1.0';
-import { LightingRig } from './graphics/lighting.js?v=2.1.0';
-import { EffectsManager } from './graphics/effects.js?v=2.1.0';
-import { HomeWorld } from './world/homeScene.js?v=2.1.0';
-import { CafeWorld } from './world/cafeScene.js?v=2.1.0';
-import { ParkWorld } from './world/parkScene.js?v=2.1.0';
+import { GAME_META } from './core/config.js?v=2.2.0';
+import { getStageLabel, store } from './core/state.js?v=2.2.0';
+import { sound } from './core/sound.js?v=2.2.0';
+import { createRendererAndScene } from './graphics/scene.js?v=2.2.0';
+import { CameraRig } from './graphics/camera.js?v=2.2.0';
+import { LightingRig } from './graphics/lighting.js?v=2.2.0';
+import { EffectsManager } from './graphics/effects.js?v=2.2.0';
+import { HomeWorld } from './world/homeScene.js?v=2.2.0';
+import { CafeWorld } from './world/cafeScene.js?v=2.2.0';
+import { ParkWorld } from './world/parkScene.js?v=2.2.0';
 import {
   explorePark,
   petCapybara,
   tickRealTimeCare,
   toggleBath,
   toggleSleep,
-} from './gameplay/care.js?v=2.1.0';
-import { cafeSim } from './gameplay/cafeSim.js?v=2.1.0';
-import { SnackTossGame } from './gameplay/snackGame.js?v=2.1.0';
+} from './gameplay/care.js?v=2.2.0';
+import { cafeSim } from './gameplay/cafeSim.js?v=2.2.0';
+import { SnackTossGame } from './gameplay/snackGame.js?v=2.2.0';
 import {
   getCurrentUser,
   initAuth,
@@ -29,12 +30,12 @@ import {
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
-} from './firebase/auth.js?v=2.1.0';
-import { getFirebaseContext } from './firebase/client.js?v=2.1.0';
-import { presenceManager } from './firebase/presence.js?v=2.1.0';
-import { syncManager } from './firebase/sync.js?v=2.1.0';
-import { initModalChrome, openModal, showToast } from './ui/modal.js?v=2.1.0';
-import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=2.1.0';
+} from './firebase/auth.js?v=2.2.0';
+import { getFirebaseContext } from './firebase/client.js?v=2.2.0';
+import { presenceManager } from './firebase/presence.js?v=2.2.0';
+import { syncManager } from './firebase/sync.js?v=2.2.0';
+import { initModalChrome, openModal, showToast } from './ui/modal.js?v=2.2.0';
+import { initAnnouncementClose, renderHUD, updateClockHUD } from './ui/hud.js?v=2.2.0';
 import {
   openAccountModal,
   openCapyDetailModal,
@@ -46,13 +47,13 @@ import {
   openShopModal,
   openUpgradeModal,
   openVisitCafesModal,
-} from './ui/modalsUI.js?v=2.1.0';
-import { openMiniGameHub } from './ui/miniGamesUI.js?v=2.1.0';
-import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=2.1.0';
-import { initPhotoMode } from './ui/photoMode.js?v=2.1.0';
-import { checkAppUpdate } from './ui/updateModal.js?v=2.1.0';
-import { bindInstallButtons } from './ui/pwaInstall.js?v=2.1.0';
-import { initAdminDashboard } from './admin/adminUI.js?v=2.1.0';
+} from './ui/modalsUI.js?v=2.2.0';
+import { openMiniGameHub } from './ui/miniGamesUI.js?v=2.2.0';
+import { openBreedingModal, openCafeOfferModal, openTradeModal } from './ui/breedTradeUI.js?v=2.2.0';
+import { initPhotoMode } from './ui/photoMode.js?v=2.2.0';
+import { checkAppUpdate } from './ui/updateModal.js?v=2.2.0';
+import { bindInstallButtons } from './ui/pwaInstall.js?v=2.2.0';
+import { initAdminDashboard } from './admin/adminUI.js?v=2.2.0';
 
 
 function withTimeout(promise, ms, fallback = null) {
@@ -694,6 +695,7 @@ async function bootstrap() {
   window.__capiparaHomeWorld = homeWorld;
   window.__capiparaSeason = initSeasonSystem({ scene: effects.scene });
   window.__capiparaDecor = initWorldDecor({ homeWorld: homeWorld, cafeWorld: cafeWorld, parkWorld: parkWorld });
+  window.__capiparaUltra = initUltraGraphics({ scene: effects.scene, renderer: renderer, homeWorld: homeWorld, cafeWorld: cafeWorld, parkWorld: parkWorld });
   window.__capiparaVisit = initFriendVisit({
     scene: effects.scene,
     homeWorld,

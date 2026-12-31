@@ -896,6 +896,7 @@ class WorldDecorManager {
   }
 
   tick() {
+    window.__capiparaUltra?.tick?.();
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.lastTickMs) / 1000);
     if (dt < 0.004) return; // 同一フレーム重複実行防止

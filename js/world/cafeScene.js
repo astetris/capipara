@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.1.0';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.2.0';
 import {
   buildCafeCounter,
   buildCafeTable,
   buildFurniture,
   buildGuestMesh,
   clayMat,
-} from '../graphics/itemBuilders.js?v=2.1.0';
-import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=2.1.0';
+} from '../graphics/itemBuilders.js?v=2.2.0';
+import { getCatalogItem, COAT_VARIETIES } from './catalogData.js?v=2.2.0';
 
 // 最大6テーブル（12席）分の座標定義
 

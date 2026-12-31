@@ -1,8 +1,8 @@
-import { GAME_META } from '../core/config.js?v=2.1.0';
-import { getRealTimeSnapshot } from '../core/clock.js?v=2.1.0';
-import { sound } from '../core/sound.js?v=2.1.0';
-import { store } from '../core/state.js?v=2.1.0';
-import { showToast } from './modal.js?v=2.1.0';
+import { GAME_META } from '../core/config.js?v=2.2.0';
+import { getRealTimeSnapshot } from '../core/clock.js?v=2.2.0';
+import { sound } from '../core/sound.js?v=2.2.0';
+import { store } from '../core/state.js?v=2.2.0';
+import { showToast } from './modal.js?v=2.2.0';
 
 const FILTER_CSS = {
   none: 'none',
