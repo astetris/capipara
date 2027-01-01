@@ -1454,8 +1454,8 @@ export class CapybaraActor {
     const sc = this.baseScale || 1;
     const hopStretch = Math.max(0, this.hopY * 0.22);
     this.rig.scale.set(
-      (1 + this.squishAmount * 0.26 - hopStretch * 0.22 - breathe * 0.2) * sc,
-      (1 - this.squishAmount * 0.30 + hopStretch * 0.26 + breathe) * sc,
+      (1 + this.squishAmount * 0.26 - hopStretch * 0.22 - breathe * 0.2 + (bathing ? 0.04 : 0)) * sc,
+      (1 - this.squishAmount * 0.30 + hopStretch * 0.26 + breathe - (bathing ? 0.04 : 0)) * sc,
       (1 + this.squishAmount * 0.20 - breathe * 0.14 + this.stretchBlend * 0.07) * sc
     );
 
@@ -1473,22 +1473,33 @@ export class CapybaraActor {
     const restBackL = -0.34;
     const restBackA = 0.16;
 
-    this.selectRing.position.y = bathing ? 0.675 : 0.024;
+    this.selectRing.position.y = bathing ? (0.675 - this.root.position.y) : 0.024;
 
     if (bathing) {
-      const bathFloatY = 0.68 - 0.50 * sc;
-      const targetBathY = bathFloatY + Math.sin(this.time * 1.25) * 0.022;
-      this.rig.position.y += (targetBathY - this.rig.position.y) * Math.min(1, dt * 8);
-      this.pelvisGroup.rotation.set(0, 0, Math.sin(this.time * 0.75) * 0.022);
-      spineMidPitch = -0.04;
-      chestPitch = -0.04;
-      neckLowPitch = -0.05;
-      neckUpPitch = -0.04;
-      headPitch = -0.05 + Math.sin(this.time * 0.85) * 0.022;
-      headYaw = Math.sin(this.time * 0.45) * 0.08;
-      headRoll = 0;
-      this.frontLegs.forEach((l) => this._lerpLeg(l, -0.52, 0.98, -0.32, 0.1, k));
-      this.backLegs.forEach((l) => this._lerpLeg(l, 0.70, -1.18, 0.42, -0.1, k));
+      // ワールド水面(y=0.66)基準で、root.position.yのかさ上げを相殺して肩〜あご下までどっぷり浸かる！
+      // ベビー(0.78)〜看板マスター(1.15)まで脚とお腹は完全に水面下、背中すれすれ＋お顔＆ゆずが可愛く出る高さ
+      const targetWorldBaseY = 0.685 - 0.755 * sc;
+      const bob = Math.sin(this.time * 1.25) * 0.016;
+      const targetRigY = (targetWorldBaseY - this.root.position.y) + bob;
+      this.rig.position.y += (targetRigY - this.rig.position.y) * Math.min(1, dt * 8.5);
+
+      // お尻を湯船の底へどっしり落とし、背骨〜首をゆるく起こしてお顔を水面の上へ乗せるしゃがみ姿勢
+      const targetPelvisX = -0.22;
+      this.pelvisGroup.rotation.x += (targetPelvisX - this.pelvisGroup.rotation.x) * k;
+      this.pelvisGroup.rotation.y *= 0.90;
+      this.pelvisGroup.rotation.z = Math.sin(this.time * 0.75) * 0.020;
+
+      spineMidPitch = 0.09;
+      chestPitch = 0.10;
+      neckLowPitch = -0.09;
+      neckUpPitch = -0.08;
+      headPitch = -0.04 + Math.sin(this.time * 0.85) * 0.020;
+      headYaw = Math.sin(this.time * 0.45) * 0.09;
+      headRoll = Math.sin(this.time * 0.6) * 0.03;
+
+      // 4本足すべてをお腹の下・お尻の横へ深く折り畳んでしゃがむ（香箱温泉スタイル）
+      this.frontLegs.forEach((l) => this._lerpLeg(l, -1.14, 1.98, -0.76, -0.10, k));
+      this.backLegs.forEach((l) => this._lerpLeg(l, -0.98, 1.82, -0.70, -0.12, k));
     } else if (this.isMoving) {
       const w = Math.sin(this.walkPhase);
       this.rig.position.y = Math.abs(w) * 0.040 + this.hopY;

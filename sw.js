@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capipara-cache-v2.3.2';
+const CACHE_NAME = 'capipara-cache-v2.3.3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

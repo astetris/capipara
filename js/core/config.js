@@ -3,7 +3,7 @@ export const GAME_META = {
   titleEn: 'Capybara Paradise',
   shortTitle: 'カピパラ',
   defaultCafeName: 'カピパラCafe',
-  version: '2.3.2',
+  version: '2.3.3',
   storagePrefix: 'capipara_v1_',
 };
 
@@ -47,6 +47,6 @@ export const GLOBAL_EVENT_DEFAULTS = {
   salesMultiplier: 1.0,
   bondMultiplier: 1.0,
   seasonEvent: 'auto',
-  announcement: 'v2.3.2公開！つなぎ目ゼロSkinnedMesh＆リアル毛並み＋温泉入浴中のチカチカ完全修正♨️✨',
+  announcement: 'v2.3.3公開！温泉で4本足を深く折り畳んで肩までどっぷりしゃがみ入浴するよう修正♨️🍊',
   maintenanceMode: false,
 };

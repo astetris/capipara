@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getSharedClayBumpTexture } from './faceTexture.js?v=2.3.2';
+import { getSharedClayBumpTexture } from './faceTexture.js?v=2.3.3';
 
 export function clayMat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({

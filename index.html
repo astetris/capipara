@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/main.css?v=2.3.2" />
-  <link rel="stylesheet" href="./css/admin.css?v=2.3.2" />
+  <link rel="stylesheet" href="./css/main.css?v=2.3.3" />
+  <link rel="stylesheet" href="./css/admin.css?v=2.3.3" />
   <script type="importmap">
     {
       "imports": {
@@ -37,7 +37,7 @@
       <div class="progress-track">
         <div class="progress-fill" id="loading-bar" style="width: 15%"></div>
       </div>
-      <div class="version-pill" id="loading-version">v2.3.2</div>
+      <div class="version-pill" id="loading-version">v2.3.3</div>
     </div>
   </div>
 
@@ -72,7 +72,7 @@
       </div>
 
       <div class="title-footer">
-        <span id="title-version-label">カピバラのパラダイス v2.3.2</span>
+        <span id="title-version-label">カピバラのパラダイス v2.3.3</span>
         <button id="btn-title-admin" class="text-link">管理者入口</button>
       </div>
     </div>
@@ -321,7 +321,7 @@
               await Promise.all(rs.map((r) => r.unregister()));
             }
           } catch (e) {}
-          location.replace(location.pathname + '?v=2.3.2&r=' + Date.now());
+          location.replace(location.pathname + '?v=2.3.3&r=' + Date.now());
         };
         card.appendChild(btn);
       }
@@ -346,15 +346,15 @@
       }
     }, 5000);
 
-    import('./js/main.js?v=2.3.2')
-      .catch(() => import('./js/main.js?v=2.3.2&t=' + Date.now()))
+    import('./js/main.js?v=2.3.3')
+      .catch(() => import('./js/main.js?v=2.3.3&t=' + Date.now()))
       .catch((err) => {
       console.error('[Module Import Error]', err);
       showBootError('読込エラー: ' + (err?.message || String(err)));
     });
   </script>
 
-  <!-- v2.3.2 フレンド訪問中バナー -->
+  <!-- v2.3.3 フレンド訪問中バナー -->
   <div id="visit-banner" class="visit-banner hidden">
     <div id="visit-banner-title" class="visit-banner-title">🏡 フレンドのおうちを訪問中</div>
     <div class="visit-banner-actions">
@@ -363,7 +363,7 @@
     </div>
   </div>
 
-  <!-- v2.3.2 フレンド・訪問モーダル -->
+  <!-- v2.3.3 フレンド・訪問モーダル -->
   <div id="friend-visit-modal" class="fv-overlay hidden">
     <div class="fv-shell">
       <div class="fv-header">

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.3.2';
-import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=2.3.2';
-import { getCurrentUser } from '../firebase/auth.js?v=2.3.2';
-import { fetchVisitableHomes, fetchHomeByCode, sendVisitHeart } from '../firebase/firestore.js?v=2.3.2';
+import { CapybaraActor } from '../graphics/capybaraMesh.js?v=2.3.3';
+import { buildFurniture, clayMat } from '../graphics/itemBuilders.js?v=2.3.3';
+import { getCurrentUser } from '../firebase/auth.js?v=2.3.3';
+import { fetchVisitableHomes, fetchHomeByCode, sendVisitHeart } from '../firebase/firestore.js?v=2.3.3';
 
 const LS_FRIENDS = 'capipara_friends_list_v2';
 const LS_GIFTED_DAY = 'capipara_visit_gifted_day_v2';

@@ -1,8 +1,8 @@
-import { GAME_BALANCE, GAME_META } from '../core/config.js?v=2.3.2';
-import { createCapybara, store } from '../core/state.js?v=2.3.2';
-import { getCurrentUser } from './auth.js?v=2.3.2';
-import { getFirebaseContext, isCloudMode } from './client.js?v=2.3.2';
-import { syncManager } from './sync.js?v=2.3.2';
+import { GAME_BALANCE, GAME_META } from '../core/config.js?v=2.3.3';
+import { createCapybara, store } from '../core/state.js?v=2.3.3';
+import { getCurrentUser } from './auth.js?v=2.3.3';
+import { getFirebaseContext, isCloudMode } from './client.js?v=2.3.3';
+import { syncManager } from './sync.js?v=2.3.3';
 
 const LS_TRADES = `${GAME_META.storagePrefix}local_trades`;
 
